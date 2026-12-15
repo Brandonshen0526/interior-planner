@@ -476,7 +476,7 @@ const CEIL_TILES = {
   pvc:      { name: '塑鋼條板（浴室/陽台）', t: 'tile', c: '#f3f3f1', w: 3000, h: 200, gw: 3, gc: '#cfcfcc', v: 'bevel', rough: .4 },
   woodceil: { name: '木紋天花板（實木企口）', t: 'plank', c: '#cba273', w: 120, h: 2400, rough: .6 },
 };
-const tileDef = tp => WALLTILES[tp] || CEIL_TILES[tp];
+const tileDef = tp => WALLTILES[tp] || CEIL_TILES[tp] || DOOR_TILES[tp];
 const CEIL_STYLES = [['flat', '平頂（平釘）'], ['cove', '間接照明（周邊降板＋燈溝）'], ['tray', '跌級（周邊降板，無燈）'], ['none', '無天花板（裸露）']];
 const LED_COLORS = [['暖白 3000K', '#ffd49a'], ['自然光 4000K', '#fff0d6'], ['冷白 6000K', '#e8f2ff']];
 const DEF_CEIL_FIN = () => ({ k: 'paint', c: '#f7f6f2' });
@@ -594,6 +594,17 @@ const CATALOG = [
   { cat: '功能櫥櫃', kind: 'cabinet', name: '廚房吊櫃',   w: 1800, d: 350,  h: 700,  color: '#efece6', cab: { front: 'hinged', cols: ['shelf', 'shelf', 'shelf'], elev: 1500 } },
   { cat: '功能櫥櫃', kind: 'cabinet', name: '抽屜斗櫃',   w: 900,  d: 450,  h: 900,  color: '#a0805e', cab: { front: 'hinged', cols: ['drawer', 'drawer'] } },
   { cat: '功能櫥櫃', kind: 'cabinet', name: '開放展示櫃', w: 1600, d: 350,  h: 1800, color: '#c9b49a', cab: { front: 'open', cols: ['open', 'open', 'open'] } },
+  { cat: '屏風', kind: 'screen', name: '布面折屏（4 扇）', w: 1800, d: 280, h: 1800, color: '#8b6b4f', scr: { t: 'fold', n: 4, ang: 30, c2: '#d9cfc0' } },
+  { cat: '屏風', kind: 'screen', name: '日式障子折屏', w: 1500, d: 290, h: 1700, color: '#b8935f', scr: { t: 'shoji', n: 3, ang: 30, c2: '#f6f2e7' } },
+  { cat: '屏風', kind: 'screen', name: '藤編折屏', w: 1600, d: 280, h: 1750, color: '#7a5236', scr: { t: 'rattan', n: 4, ang: 30, c2: '#c9a46c' } },
+  { cat: '屏風', kind: 'screen', name: '拱形藤編屏風', w: 1500, d: 330, h: 1800, color: '#232427', scr: { t: 'arch', n: 3, ang: 30, c2: '#c9a46c' } },
+  { cat: '屏風', kind: 'screen', name: '中式花格屏風', w: 1200, d: 400, h: 1900, color: '#5c3a24', scr: { t: 'lattice', c2: '#5c3a24' } },
+  { cat: '屏風', kind: 'screen', name: '木格柵屏風', w: 1500, d: 300, h: 2100, color: '#8b6b4f', scr: { t: 'slat', c2: '#b08a5c', sw: 30, gap: 40 } },
+  { cat: '屏風', kind: 'screen', name: '鐵件玻璃屏風', w: 1200, d: 350, h: 2000, color: '#232427', scr: { t: 'glass', c2: 'fluted', rows: 3, cols: 1 } },
+  { cat: '屏風', kind: 'screen', name: '金屬沖孔屏風', w: 1000, d: 350, h: 1800, color: '#b9a27a', scr: { t: 'perf', c2: '#b9a27a' } },
+  { cat: '屏風', kind: 'screen', name: '書架屏風（雙面）', w: 1500, d: 350, h: 1800, color: '#d8cbb8', scr: { t: 'shelf', c2: '#d8cbb8' } },
+  { cat: '屏風', kind: 'screen', name: '辦公隔音屏風', w: 1200, d: 450, h: 1500, color: '#9ca3af', scr: { t: 'acoustic', c2: '#6b7280' } },
+  { cat: '屏風', kind: 'screen', name: '植栽屏風', w: 1200, d: 400, h: 1600, color: '#8b6b4f', scr: { t: 'plant', c2: '#4f7d4a' } },
 ];
 
 // ================= 幾何工具 =================
@@ -935,6 +946,7 @@ function drawFurn2D(f, ghost) {
     case 'chair': ctx.rect(-W / 2, -D / 2, W, 60 * view.s); break;
     case 'wardrobe': case 'shelf': ctx.moveTo(-W / 2, D / 2); ctx.lineTo(W / 2, -D / 2); break;
     case 'cabinet': drawCab2D(f, W, D); ctx.beginPath(); break;
+    case 'screen': drawScreen2D(f, W, D); break;
     case 'model': { const im = modelTopImg(f.model); if (im) ctx.drawImage(im, -W / 2, -D / 2, W, D); ctx.beginPath(); break; }
     case 'counter': ctx.rect(-W * .15, -D * .3, W * .22, D * .55); ctx.moveTo(W * .3 + Math.min(D * .18, W * .08), 0); ctx.arc(W * .3, 0, Math.min(D * .18, W * .08), 0, Math.PI * 2); break;
   }
@@ -1028,9 +1040,501 @@ function drawOpening2D(o, w, ghostColor) {
 }
 
 // 門的 2D 幾何（2D 繪圖與 DXF 共用）：平開、雙開、單拉（明軌）、雙片拉門、隱藏入牆拉門
-const DOOR_STYLES = { swing: '單開門', double: '雙開門', slide: '單片拉門（明軌）', bypass: '多片拉門（2–5 片）', pocket: '隱藏拉門（入牆）' };
+const DOOR_STYLES = { swing: '單開門', double: '雙開門', slide: '單片拉門（明軌）', bypass: '多片拉門（2–5 片）', pocket: '隱藏拉門（入牆）', entry: '玄關門（防盜門）', hidden: '隱藏門（隱形門）' };
 const isSliding = o => o.type === 'door' && ['slide', 'bypass', 'pocket'].includes(o.style);
-const doorName = o => o.style === 'bypass' ? `${clamp(o.panels || 2, 2, 5)} 片拉門` : DOOR_STYLES[o.style || 'swing'];
+const doorName = o => o.style === 'bypass' ? `${clamp(o.panels || 2, 2, 5)} 片拉門` : o.style === 'entry' ? `玄關門・${ENTRY_LEAF[o.leaf ?? 1]}` : DOOR_STYLES[o.style || 'swing'];
+// ----- 玄關門（防盜門）與 arpha V1 Pro 智慧電子鎖 -----
+const ENTRY_LEAF = { 1: '單扇', sub: '子母門', 2: '對開' };
+const ENTRY_W = { 1: 1000, sub: 1300, 2: 1600 };
+const ENTRY_DESIGNS = { groove: '現代橫溝', flat: '平板防盜門', panel: '經典線板', grille: '木紋格柵', glass: '鍛造玻璃' };
+const ENTRY_COLORS = [['胡桃木', '#5c3d26'], ['柚木', '#8a5a33'], ['深咖啡', '#3b2a20'], ['鐵灰', '#4a4d52'], ['消光黑', '#1f2023'], ['古銅', '#6e5436'], ['珍珠白', '#ece9e2'], ['香檳金', '#b9a27a']];
+const ENTRY_LOCKS = { lever: '一般把手鎖', pull: '長型推拉把手', arpha: 'arpha V1 Pro AI 智慧電子鎖' };
+// 尺寸取自 arpha 官網 V1 規格（V1 Pro 官方未公布尺寸，外觀為近似示意）
+const ARPHA = { out: [80, 483, 41], inn: [80, 498, 81], doorT: [40, 120], y: 1050 };
+const ENTRY_T = 50;
+// ----- 屏風 -----
+const SCREEN_TYPES = {
+  fold:     { name: '布面折屏', fold: true, c2: '#d9cfc0', pal: 'paint' },
+  shoji:    { name: '日式障子折屏', fold: true, c2: '#f6f2e7', pal: 'paint' },
+  rattan:   { name: '藤編折屏', fold: true, c2: '#c9a46c', pal: 'wood' },
+  arch:     { name: '拱形藤編屏風', fold: true, c2: '#c9a46c', pal: 'wood' },
+  lattice:  { name: '中式花格屏風', c2: '#5c3a24', pal: 'wood' },
+  slat:     { name: '木格柵屏風', c2: '#b08a5c', pal: 'wood' },
+  glass:    { name: '鐵件玻璃屏風', c2: 'fluted' },
+  perf:     { name: '金屬沖孔屏風', c2: '#b9a27a', pal: 'metal' },
+  shelf:    { name: '書架屏風（雙面）', c2: '#d8cbb8', pal: 'wood' },
+  acoustic: { name: '辦公隔音屏風', c2: '#6b7280', pal: 'paint' },
+  plant:    { name: '植栽屏風', c2: '#4f7d4a', pal: 'green' },
+};
+const SCR_FRAMES = [['黑鐵', '#232427'], ['香檳金', '#b9a27a'], ['古銅', '#6e5436'], ['霧白', '#ecebe7'], ...WOODS];
+const SCR_METALS = [['香檳金', '#b9a27a'], ['古銅', '#6e5436'], ['黑', '#232427'], ['銀', '#b9bcbf'], ['玫瑰金', '#b58a7a'], ['鈦灰', '#5e6166']];
+const SCR_GREENS = [['常綠', '#4f7d4a'], ['深綠', '#2f5a35'], ['橄欖綠', '#7a8a4a'], ['銀綠', '#8fa58a']];
+const scrOf = f => f.scr || (f.scr = { t: 'fold', n: 4, ang: 30, c2: SCREEN_TYPES.fold.c2 });
+const scrFold = s => !!SCREEN_TYPES[s.t]?.fold;
+// 折屏依扇數、折角回推深度
+function scrFit(f) {
+  const s = scrOf(f); if (!scrFold(s)) return;
+  const a = clamp(s.ang ?? 30, 0, 70) * Math.PI / 180, n = clamp(s.n || 4, 2, 8), pw = f.w / (n * Math.cos(a));
+  f.d = Math.max(60, Math.round(pw * Math.sin(a) + 40));
+}
+function setScreenType(f, t) {
+  const S = SCREEN_TYPES[t], s = scrOf(f); s.t = t; s.c2 = S.c2;
+  if (S.fold) { s.n ??= 4; s.ang ??= 30; scrFit(f); } else if (f.d < 250) f.d = t === 'shelf' || t === 'plant' ? 350 : 300;
+  if (t === 'glass') { s.rows ??= 3; s.cols ??= 1; }
+}
+// 圖樣貼圖（白色圖樣可由材質顏色染色；cutout 透明處挖空）
+function scrTex(kind) {
+  const key = 'scr|' + kind; if (T.texs.has(key)) return T.texs.get(key);
+  const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  g.strokeStyle = g.fillStyle = '#ffffff'; g.lineCap = 'square';
+  const seg = (x0, y0, x1, y1, lw) => { g.lineWidth = lw; for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.beginPath(); g.moveTo(x0 + dx, y0 + dy); g.lineTo(x1 + dx, y1 + dy); g.stroke(); } };
+  if (kind === 'rattan') {        // 藤編（八角孔）
+    seg(0, 0, N, 0, 14); seg(0, 0, 0, N, 14); seg(0, 0, N, N, 11); seg(N, 0, 0, N, 11);
+    g.globalAlpha = .25; g.strokeStyle = '#000'; seg(0, 3, N, 3, 2); seg(3, 0, 3, N, 2); g.globalAlpha = 1;
+  } else if (kind === 'lattice') { // 中式方格＋菱形
+    seg(0, 0, N, 0, 14); seg(0, 0, 0, N, 14); seg(N / 2, 0, N, N / 2, 10); seg(N, N / 2, N / 2, N, 10); seg(N / 2, N, 0, N / 2, 10); seg(0, N / 2, N / 2, 0, 10);
+    g.fillRect(N / 2 - 9, N / 2 - 9, 18, 18);
+  } else if (kind === 'perf') {    // 沖孔（交錯圓孔）
+    g.fillRect(0, 0, N, N); g.globalCompositeOperation = 'destination-out';
+    for (const [x, y] of [[N / 4, N / 4], [3 * N / 4, 3 * N / 4]]) { g.beginPath(); g.arc(x, y, N * .17, 0, Math.PI * 2); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+  } else if (kind === 'shoji') {   // 障子（紙＋木格）
+    g.fillStyle = '#f6f2e7'; g.fillRect(0, 0, N, N); g.strokeStyle = '#b8935f'; seg(0, 0, N, 0, 8); seg(0, 0, 0, N, 8);
+  }
+  const tex = new T.THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.THREE.RepeatWrapping; tex.colorSpace = T.THREE.SRGBColorSpace;
+  tex.anisotropy = T.renderer.capabilities.getMaxAnisotropy(); T.texs.set(key, tex); return tex;
+}
+function scrMatTex(kind, color, o = {}) {
+  const key = `scrm|${kind}|${color}|${o.metal || 0}|${o.paper || ''}`;
+  if (!T.mats.has(key)) T.mats.set(key, new T.THREE.MeshStandardMaterial({ color, map: scrTex(kind), alphaTest: kind === 'shoji' ? 0 : .5, side: T.THREE.DoubleSide, roughness: o.metal ? .4 : .7, metalness: o.metal || 0, ...(o.paper ? { emissive: '#3a3328', emissiveIntensity: .25 } : {}) }));
+  return T.mats.get(key);
+}
+const scaleUV = (geo, sx, sy) => { const UV = geo.attributes.uv; for (let i = 0; i < UV.count; i++) UV.setXY(i, UV.getX(i) * sx, UV.getY(i) * sy); UV.needsUpdate = true; return geo; };
+function archShape(THREE, w, y0, top) { // 底 y0、頂 top 的拱形（半圓頂）
+  const r = w / 2, s = new THREE.Shape(); s.moveTo(-r, y0); s.lineTo(r, y0); s.lineTo(r, top - r); s.absarc(0, top - r, r, 0, Math.PI, false); s.lineTo(-r, y0); return s;
+}
+function buildScreen(f, g, { w, d, h, c }) {
+  const { THREE } = T, s = scrOf(f), t = s.t || 'fold', S = SCREEN_TYPES[t] || SCREEN_TYPES.fold, c2 = s.c2 || S.c2;
+  const metalFrame = /^#(23|6e|b9|5e|b5)/i.test(c) && ['arch', 'glass', 'perf'].includes(t);
+  const fm = mat(c, metalFrame ? { rough: .45, metal: .6 } : { rough: .6 });
+  const put = (par, geo, m, x, y, z) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = k.receiveShadow = true; par.add(k); return k; };
+  const bx = (par, bw, bh, bd, x, y, z, m) => put(par, new THREE.BoxGeometry(Math.max(bw, .001), Math.max(bh, .001), Math.max(bd, .001)), m, x, y + bh / 2, z);
+  const plane = (par, pw, ph, x, y, z, m, cell) => put(par, scaleUV(new THREE.PlaneGeometry(pw, ph), pw / cell[0], ph / cell[1]), m, x, y + ph / 2, z);
+  // 單扇（原點底部中心；x 沿扇寬、z 為厚度）
+  const panel = (par, pw, ph) => {
+    const fw = t === 'arch' ? .03 : .035, ft = .028, foot = .1;
+    if (t === 'arch') {
+      const outer = archShape(THREE, pw, foot, ph), inner = archShape(THREE, pw - 2 * fw, foot + fw, ph - fw); outer.holes.push(inner);
+      const fr = new THREE.ExtrudeGeometry(outer, { depth: ft, bevelEnabled: false, curveSegments: 24 }); fr.translate(0, 0, -ft / 2); put(par, fr, fm, 0, 0, 0);
+      for (const sx of [-1, 1]) bx(par, fw, foot, ft, sx * (pw / 2 - fw / 2), 0, 0, fm);
+      const ig = new THREE.ShapeGeometry(archShape(THREE, pw - 2 * fw, foot + fw, ph - fw), 24);
+      const P = ig.attributes.position, UV = ig.attributes.uv; for (let i = 0; i < P.count; i++) UV.setXY(i, P.getX(i) / .035, P.getY(i) / .035);
+      put(par, ig, scrMatTex('rattan', c2), 0, 0, 0);
+      return;
+    }
+    for (const sx of [-1, 1]) bx(par, fw, ph, ft, sx * (pw / 2 - fw / 2), 0, 0, fm);
+    bx(par, pw - 2 * fw, fw, ft, 0, ph - fw, 0, fm); bx(par, pw - 2 * fw, fw, ft, 0, foot, 0, fm);
+    const iw = pw - 2 * fw, ih = ph - foot - 2 * fw, y0 = foot + fw;
+    if (t === 'fold') { bx(par, iw, ih, .012, 0, y0, 0, mat(c2, { rough: .95 })); for (const yy of [.3, .7]) bx(par, iw, .012, ft + .004, 0, y0 + ih * yy, 0, fm); }
+    else if (t === 'shoji') { const cols = Math.max(2, Math.round(iw / .2)), rows = Math.max(3, Math.round(ih / .26)); plane(par, iw, ih, 0, y0, 0, scrMatTex('shoji', '#ffffff', { paper: 1 }), [iw / cols, ih / rows]); bx(par, iw, .08, .016, 0, y0, 0, fm); }
+    else if (t === 'rattan') { plane(par, iw, ih * .62, 0, y0 + ih * .38, 0, scrMatTex('rattan', c2), [.035, .035]); bx(par, iw, .03, ft, 0, y0 + ih * .38 - .03, 0, fm); bx(par, iw, ih * .38 - .03, .014, 0, y0, 0, mat(c2, { rough: .8 })); }
+  };
+  if (S.fold) {
+    const n = clamp(s.n || 4, 2, 8), a = clamp(s.ang ?? 30, 0, 70) * Math.PI / 180, pw = w / (n * Math.cos(a)), amp = pw * Math.sin(a) / 2;
+    for (let i = 0; i < n; i++) {
+      const x0 = -w / 2 + i * pw * Math.cos(a), z0 = (i % 2 ? amp : -amp), x1 = x0 + pw * Math.cos(a), z1 = -z0;
+      const pg = new THREE.Group(); pg.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); pg.rotation.y = -Math.atan2(z1 - z0, x1 - x0); g.add(pg);
+      panel(pg, pw - .006, h);
+      if (i) { const hg = put(g, new THREE.CylinderGeometry(.006, .006, .07, 10), mat('#9ca3af', { rough: .3, metal: .8 }), x0, h * .25, z0); put(g, hg.geometry.clone(), hg.material, x0, h * .75, z0); }
+    }
+    return;
+  }
+  const feet = (fd = Math.min(d, .42)) => { for (const sx of [-1, 1]) bx(g, .05, .04, fd, sx * (w / 2 - .08), 0, 0, fm); };
+  if (t === 'lattice' || t === 'perf' || t === 'glass') {
+    feet(); const fw = t === 'glass' ? .025 : .05, ft = t === 'glass' ? .03 : .04, y0 = .04, ph = h - y0;
+    for (const sx of [-1, 1]) bx(g, fw, ph, ft, sx * (w / 2 - fw / 2), y0, 0, fm);
+    bx(g, w - 2 * fw, fw, ft, 0, y0, 0, fm); bx(g, w - 2 * fw, fw, ft, 0, h - fw, 0, fm);
+    const iw = w - 2 * fw, ih = ph - 2 * fw, iy = y0 + fw;
+    if (t === 'lattice') plane(g, iw, ih, 0, iy, 0, scrMatTex('lattice', c, {}), [iw / Math.max(2, Math.round(iw / .16)), ih / Math.max(3, Math.round(ih / .16))]);
+    else if (t === 'perf') plane(g, iw, ih, 0, iy, 0, scrMatTex('perf', c2, { metal: .7 }), [.028, .028]);
+    else {
+      const rows = clamp(s.rows || 3, 1, 8), cols = clamp(s.cols || 1, 1, 6), gm = layerMat(LAYER_MATS[c2] ? c2 : 'fluted', fm);
+      const pane = bx(g, iw, ih, .008, 0, iy, 0, gm);
+      if (c2 === 'fluted' || !LAYER_MATS[c2]) scaleUV(pane.geometry, iw / .028, 1);
+      for (let i = 1; i < rows; i++) bx(g, iw, .02, ft, 0, iy + ih * i / rows - .01, 0, fm);
+      for (let j = 1; j < cols; j++) bx(g, .02, ih, ft, -iw / 2 + iw * j / cols, iy, 0, fm);
+    }
+    return;
+  }
+  if (t === 'slat') {
+    const sw = (s.sw || 30) / 1000, gap = (s.gap || 40) / 1000, n = Math.max(2, Math.floor((w + gap) / (sw + gap))), span = n * sw + (n - 1) * gap;
+    bx(g, w, .04, Math.min(d, .12), 0, 0, 0, fm); feet(); bx(g, w, .03, .05, 0, h - .03, 0, fm);
+    const sm = mat(c2, { rough: .6 });
+    for (let i = 0; i < n; i++) bx(g, sw, h - .07, .04, -span / 2 + sw / 2 + i * (sw + gap), .04, 0, sm);
+    return;
+  }
+  if (t === 'shelf') {
+    const b = .025, cols = Math.max(2, Math.round(w / .5)), rows = Math.max(3, Math.round(h / .38)), cw = (w - b) / cols, rh = (h - .06 - b) / rows, sm = mat(c, { rough: .55 });
+    for (let j = 0; j <= cols; j++) bx(g, b, h - .06, d, -w / 2 + b / 2 + j * cw, .06, 0, sm);
+    for (let i = 0; i <= rows; i++) bx(g, w, b, d, 0, .06 + i * rh, 0, sm);
+    bx(g, w - .1, .06, d - .06, 0, 0, 0, mat(shade(c, .3)));
+    let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), BC = ['#8b3a3a', '#2f4f6f', '#c9a45c', '#4a5d3f', '#e6e1d6', '#5c4a3d'];
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+      const cx = -w / 2 + b + j * cw, y = .06 + b + i * rh, k = r();
+      if (k < .45) { let x = cx + .02; const end = cx + cw * (.35 + r() * .5); while (x < end) { const bw = .02 + r() * .03, bh = Math.min(rh - .04, .16 + r() * .12); bx(g, bw, bh, d * .7, x + bw / 2, y, (r() - .5) * .04, mat(BC[Math.floor(r() * BC.length)], { rough: .7 })); x += bw + .002; } }
+      else if (k < .65) put(g, new THREE.SphereGeometry(.06, 16, 12), mat(c2 === '#d8cbb8' ? '#e9e5dd' : c2, { rough: .3 }), cx + cw / 2, y + .06, 0);
+      else if (k < .8) { const v = put(g, new THREE.CylinderGeometry(.04, .055, .18, 16), mat('#2f3134', { rough: .4 }), cx + cw * .5, y + .09, 0); v.castShadow = true; }
+    }
+    return;
+  }
+  if (t === 'acoustic') {
+    feet(); for (const sx of [-1, 1]) bx(g, .03, .1, .03, sx * (w / 2 - .08), .04, 0, mat('#9ca3af', { rough: .3, metal: .7 }));
+    const p = put(g, rrGeo(THREE, w, h - .14, .05, .03), mat(c2, { rough: .98 }), 0, .14 + (h - .14) / 2, -.025);
+    bx(g, w - .04, .012, .054, 0, h - .03, 0, fm);
+    return;
+  }
+  if (t === 'plant') {
+    const ph = Math.min(.45, h * .3);
+    bx(g, w, ph, d, 0, 0, 0, fm); bx(g, w - .04, .02, d - .04, 0, ph - .01, 0, mat('#3b2a20', { rough: 1 }));
+    const tm = mat(shade(c, .2), { rough: .7 }), nT = Math.max(3, Math.round(w / .15));
+    for (let i = 0; i < nT; i++) bx(g, .025, h - ph, .025, -w / 2 + .05 + (w - .1) * i / (nT - 1), ph, 0, tm);
+    for (let y = ph + .3; y < h; y += .35) bx(g, w - .06, .02, .02, 0, y, 0, tm);
+    let sd = 3; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const lm = [mat(c2, { rough: .8 }), mat(shade(c2, .25), { rough: .8 }), mat(tint(c2, .2), { rough: .8 })], nL = Math.min(70, Math.round(w * (h - ph) * 28));
+    for (let i = 0; i < nL; i++) { const rr = .06 + r() * .08, sp = put(g, new THREE.IcosahedronGeometry(rr, 1), lm[i % 3], (r() - .5) * (w - .1), ph + .05 + Math.pow(r(), .8) * (h - ph - .1), (r() - .5) * d * .6); sp.scale.set(1, .85, .7); }
+  }
+}
+function drawScreen2D(f, W, D) {
+  const s = scrOf(f), sc = W / f.w;
+  if (scrFold(s)) {
+    const n = clamp(s.n || 4, 2, 8), a = clamp(s.ang ?? 30, 0, 70) * Math.PI / 180, pw = f.w / (n * Math.cos(a)), amp = pw * Math.sin(a) / 2 * sc;
+    ctx.moveTo(-W / 2, -amp); for (let i = 1; i <= n; i++) ctx.lineTo(-W / 2 + i * pw * Math.cos(a) * sc, i % 2 ? amp : -amp);
+  } else if (s.t === 'slat') { const k = Math.max(2, Math.floor(f.w / 70)); for (let i = 0; i <= k; i++) { const x = -W / 2 + i * W / k; ctx.moveTo(x, -3); ctx.lineTo(x, 3); } ctx.moveTo(-W / 2, 0); ctx.lineTo(W / 2, 0); }
+  else if (s.t === 'plant') { for (let i = 0; i < 5; i++) { const x = -W / 2 + (i + .5) * W / 5, r = Math.min(W / 12, D * .4); ctx.moveTo(x + r, 0); ctx.arc(x, 0, r, 0, Math.PI * 2); } }
+  else { ctx.moveTo(-W / 2, 0); ctx.lineTo(W / 2, 0); }
+}
+function screenProps(f) {
+  const s = scrOf(f), S = SCREEN_TYPES[s.t] || SCREEN_TYPES.fold, out = [el('h3', { textContent: '屏風', style: 'margin-top:12px' }),
+    row('款式', selIn(s.t, Object.entries(SCREEN_TYPES).map(([k, v]) => [k, v.name]), v => setScreenType(f, v)))];
+  if (S.fold) out.push(
+    row('扇數', selIn(String(s.n || 4), [2, 3, 4, 5, 6, 8].map(k => [String(k), `${k} 扇`]), v => { s.n = +v; scrFit(f); }), document.createTextNode(`每扇約 ${Math.round(f.w / ((s.n || 4) * Math.cos((s.ang ?? 30) * Math.PI / 180)))} mm`)),
+    row('折角', numIn(s.ang ?? 30, v => { s.ang = v; scrFit(f); }, { step: 5, min: 0, max: 70 }), document.createTextNode('°（0＝攤平）')));
+  out.push(row('框色', colorIn(f.color, v => f.color = v)), swatches(SCR_FRAMES, f.color, v => f.color = v));
+  if (s.t === 'glass') out.push(
+    row('玻璃', selIn(LAYER_MATS[s.c2] ? s.c2 : 'fluted', Object.entries(LAYER_MATS).filter(([k]) => k !== 'metal' && k !== 'wood').map(([k, v]) => [k, v.name]), v => s.c2 = v)),
+    row('橫向分格', selIn(String(s.rows || 3), [1, 2, 3, 4, 5, 6].map(k => [String(k), `${k} 格`]), v => s.rows = +v)),
+    row('直向分格', selIn(String(s.cols || 1), [1, 2, 3, 4].map(k => [String(k), `${k} 格`]), v => s.cols = +v)));
+  else if (s.t !== 'lattice' && s.t !== 'shelf') {
+    const pal = S.pal === 'wood' ? WOODS : S.pal === 'metal' ? SCR_METALS : S.pal === 'green' ? SCR_GREENS : PAINTS;
+    const lb = { fold: '布面', shoji: '紙面', rattan: '藤編', arch: '藤編', slat: '格柵', perf: '沖孔板', acoustic: '吸音布', plant: '植栽' }[s.t] || '面材';
+    out.push(row(lb + '色', colorIn(s.c2 || S.c2, v => s.c2 = v)), swatches(pal, s.c2 || S.c2, v => s.c2 = v));
+  }
+  if (s.t === 'slat') out.push(row('格柵寬', selIn(String(s.sw || 30), [['20', '20 mm'], ['30', '30 mm'], ['45', '45 mm'], ['60', '60 mm']], v => s.sw = +v)),
+    row('間距', selIn(String(s.gap || 40), [['20', '20 mm'], ['40', '40 mm'], ['60', '60 mm'], ['90', '90 mm']], v => s.gap = +v)));
+  out.push(el('p', { className: 'hint', textContent: S.fold ? '折屏：寬度固定為攤開後的佔地寬，改扇數或折角會自動調整深度。' : '旋轉家具可改變屏風方向；可放在玄關、客餐廳之間做區隔。' }));
+  return out;
+}
+// ----- 拉門鋁框：表面噴砂色、框寬、分層（每層玻璃或金屬） -----
+const ALU_FINISHES = {
+  sblack:  { name: '噴砂黑', c: '#232427', rough: .55, metal: .6 },
+  stitan:  { name: '噴砂鈦灰', c: '#5e6166', rough: .5, metal: .65 },
+  sgun:    { name: '噴砂鐵灰', c: '#3d4045', rough: .5, metal: .65 },
+  ssilver: { name: '噴砂銀', c: '#b9bcbf', rough: .45, metal: .75 },
+  schamp:  { name: '噴砂香檳金', c: '#b9a27a', rough: .42, metal: .75 },
+  sbronze: { name: '噴砂古銅', c: '#6e5436', rough: .5, metal: .65 },
+  srose:   { name: '噴砂玫瑰金', c: '#b58a7a', rough: .42, metal: .75 },
+  scoffee: { name: '噴砂咖啡', c: '#4a3a2e', rough: .55, metal: .55 },
+  swhite:  { name: '霧白（烤漆）', c: '#ecebe7', rough: .6, metal: .15 },
+};
+const ALU_WIDTHS = [['20', '極窄框 20 mm'], ['30', '細框 30 mm'], ['45', '標準框 45 mm'], ['70', '寬框 70 mm']];
+const LAYER_MATS = {
+  clear:  { name: '清玻璃', c: '#a9cbe0', op: .3, rough: .05 },
+  gray:   { name: '灰玻', c: '#4b5563', op: .55, rough: .05 },
+  bronze: { name: '茶玻', c: '#7a5a3a', op: .5, rough: .05 },
+  frost:  { name: '霧玻（噴砂玻璃）', c: '#e6ebed', op: .93, rough: .9 },
+  fluted: { name: '長虹玻璃', c: '#dfe8ea', op: .78, rough: .2 },
+  silk:   { name: '夾紗玻璃', c: '#f1ece2', op: .96, rough: .75 },
+  black:  { name: '黑玻（烤漆玻璃）', c: '#121316', rough: .08 },
+  mirror: { name: '明鏡', c: '#d6dde0', rough: .04, metal: .55 },
+  metal:  { name: '金屬鋁板（同框色）' },
+  wood:   { name: '木紋板', c: '#9c7650', rough: .6 },
+};
+const ALU_PRESETS = [
+  ['全玻璃', () => [{ m: 'clear' }]],
+  ['上玻下腰板', () => [{ m: 'clear' }, { m: 'metal', h: 600 }]],
+  ['三分割', () => [{ m: 'clear' }, { m: 'clear' }, { m: 'clear' }]],
+  ['長虹＋霧玻', () => [{ m: 'fluted' }, { m: 'frost', h: 700 }]],
+  ['五分割細格', () => Array.from({ length: 5 }, () => ({ m: 'fluted' }))],
+];
+const isAluDoor = o => !!(o.alu || o.glass);
+const aluSegs = o => (o.segs && o.segs.length ? o.segs : [{ m: 'clear' }]);
+function setAluLayers(o, n) {
+  const s = aluSegs(o).map(q => ({ ...q })); n = clamp(Math.round(n), 1, 6);
+  while (s.length < n) s.push({ m: s[s.length - 1]?.m || 'clear' });
+  o.segs = s.slice(0, n);
+}
+function layerMat(m, fm) {
+  const L = LAYER_MATS[m] || LAYER_MATS.clear;
+  if (m === 'metal') return fm;
+  if (m === 'fluted') {
+    const key = 'fluted-glass';
+    if (!T.mats.has(key)) {
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8; const g = cv.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 64, 0);
+      gr.addColorStop(0, '#9fb1b5'); gr.addColorStop(.25, '#eef4f5'); gr.addColorStop(.55, '#ffffff'); gr.addColorStop(.85, '#c4d2d5'); gr.addColorStop(1, '#9fb1b5');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 8);
+      const tex = new T.THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.THREE.RepeatWrapping; tex.colorSpace = T.THREE.SRGBColorSpace;
+      T.mats.set(key, new T.THREE.MeshStandardMaterial({ color: L.c, map: tex, transparent: true, opacity: L.op, roughness: L.rough, depthWrite: false }));
+    }
+    return T.mats.get(key);
+  }
+  return mat(L.c, { rough: L.rough, metal: L.metal || 0, ...(L.op ? { opacity: L.op } : {}) });
+}
+// 鋁框門片：B(長, 高, 厚, 沿牆偏移, 法向偏移, 底高, 材質)；mm
+function aluSlab(o, B, len, hh, th, y0) {
+  const af = ALU_FINISHES[o.af] || ALU_FINISHES.sblack, fm = mat(o.afc || af.c, { rough: af.rough, metal: af.metal });
+  const fw = Math.min(+o.fw || 45, len / 4, hh / 6), mid = Math.max(12, fw * .6), segs = aluSegs(o), n = segs.length;
+  for (const sg of [-1, 1]) B(fw, hh, th, sg * (len / 2 - fw / 2), 0, y0, fm);
+  B(len - 2 * fw, fw, th, 0, 0, y0, fm); B(len - 2 * fw, fw, th, 0, 0, y0 + hh - fw, fm);
+  const inner = hh - 2 * fw - (n - 1) * mid, fixed = segs.reduce((a, q) => a + (q.h > 0 ? q.h : 0), 0), nAuto = segs.filter(q => !(q.h > 0)).length;
+  const sc = fixed > inner || (!nAuto && fixed !== inner) ? inner / Math.max(1, fixed) : 1, auto = nAuto ? Math.max(0, (inner - fixed * sc) / nAuto) : 0;
+  let y = y0 + hh - fw;   // 由上往下
+  segs.forEach((q, i) => {
+    const h = q.h > 0 ? q.h * sc : auto, m = q.m || 'clear', pw = len - 2 * fw;
+    y -= h;
+    if (h > 1) {
+      const solid = m === 'metal' || m === 'wood', pt = solid ? Math.max(6, th * .45) : 8;
+      const mesh = B(pw + 4, h + 4, pt, 0, 0, y - 2, layerMat(m, fm));
+      if (m === 'fluted' && mesh) { const UV = mesh.geometry.attributes.uv; for (let k = 0; k < UV.count; k++) UV.setX(k, UV.getX(k) * pw / 28); UV.needsUpdate = true; }
+    }
+    if (i < n - 1) { y -= mid; B(len - 2 * fw, mid, th, 0, 0, y, fm); }
+  });
+}
+function aluUI(o) {
+  const out = [row('門片', selIn(isAluDoor(o) ? 'alu' : 'wood', [['wood', '木門片'], ['alu', '鋁框門（分層・玻璃／金屬）']], v => { o.alu = v === 'alu'; o.glass = false; if (o.alu) { o.af ??= 'sblack'; o.fw ??= 30; o.segs ??= [{ m: 'clear' }]; } }))];
+  if (!isAluDoor(o)) return out;
+  const af = o.af || 'sblack', cur = o.afc || (ALU_FINISHES[af] || ALU_FINISHES.sblack).c;
+  out.push(row('鋁框表面', selIn(af, Object.entries(ALU_FINISHES).map(([k, v]) => [k, v.name]), v => { o.af = v; delete o.afc; })),
+    swatches(Object.values(ALU_FINISHES).map(v => [v.name, v.c]), cur, c => { o.af = Object.keys(ALU_FINISHES).find(k => ALU_FINISHES[k].c === c) || o.af; delete o.afc; }),
+    row('自訂框色', colorIn(cur, c => o.afc = c)),
+    row('框寬', selIn(String(o.fw || 45), ALU_WIDTHS, v => o.fw = +v)),
+    row('分層數', selIn(String(aluSegs(o).length), [1, 2, 3, 4, 5, 6].map(k => [String(k), `${k} 層`]), v => setAluLayers(o, +v))),
+    el('div', { className: 'grp', style: 'margin:4px 0' }, ALU_PRESETS.map(([t, fn]) => el('button', { className: 'btn', textContent: t, onclick: () => { checkpoint(); o.segs = fn(); changed(); } }))));
+  aluSegs(o).forEach((q, i, A) => {
+    const set = fn => { o.segs = aluSegs(o).map(x => ({ ...x })); fn(o.segs[i]); };
+    out.push(row(`第 ${i + 1} 層${i === 0 ? '（上）' : i === A.length - 1 && A.length > 1 ? '（下）' : ''}`, selIn(q.m || 'clear', Object.entries(LAYER_MATS).map(([k, v]) => [k, v.name]), v => set(s => s.m = v))),
+      row('　高度', numIn(q.h || 0, v => set(s => { if (v > 0) s.h = v; else delete s.h; }), { step: 50, min: 0, max: 4000 }), document.createTextNode('mm（0＝平均）')));
+  });
+  out.push(el('p', { className: 'hint', textContent: '鋁框表面為常見陽極噴砂處理色；各層之間自動加入同色橫料。' }));
+  return out;
+}
+// ----- 隱藏門（隱形門）：門片與牆面平齊，可延續牆面或選市售門片花色 -----
+const DOOR_TILES = {
+  dveneer: { name: '木皮／系統板木紋（直紋）', t: 'plank', c: '#cba273', w: 600, h: 2400, gw: 0, a: 90, rough: .55 },
+  dgroove: { name: '溝縫木紋（直溝）', t: 'plank', c: '#cba273', w: 100, h: 2400, gw: 4, gc: '#8a6a48', a: 90, rough: .55 },
+  dmatte:  { name: '膚感板／美耐板（素色霧面）', t: 'tile', c: '#eeede9', w: 1200, h: 2400, gw: 0, rough: .85 },
+  dgloss:  { name: '鋼琴烤漆（亮面）', t: 'tile', c: '#f7f6f2', w: 1200, h: 2400, gw: 0, rough: .12 },
+  dslab:   { name: '岩板／大理石紋', t: 'marble', c: '#f1f0ec', c2: '#8a8a90', w: 1200, h: 2400, gw: 0, rough: .2 },
+  dmirror: { name: '鏡面門片', t: 'tile', c: '#d6dde0', w: 1200, h: 2400, gw: 0, rough: .04, metal: .55 },
+};
+const HB = (cat, name, tp, c, x = {}) => ({ cat, name, f: { k: 'tile', tp, c, ...x } });
+const HIDDEN_BOARDS = [
+  HB('木紋（木皮／系統板）', '白橡木', 'dveneer', '#e2cfae'), HB('木紋（木皮／系統板）', '天然橡木（近似 EGGER H1180）', 'dveneer', '#cba273'),
+  HB('木紋（木皮／系統板）', '松露棕橡木（近似 EGGER H3133）', 'dveneer', '#6b5443'), HB('木紋（木皮／系統板）', '煙燻橡木', 'dveneer', '#8b7461'),
+  HB('木紋（木皮／系統板）', '灰橡木', 'dveneer', '#a69d91'), HB('木紋（木皮／系統板）', '柚木', 'dveneer', '#a46d3d'),
+  HB('木紋（木皮／系統板）', '胡桃木', 'dveneer', '#7a5236'), HB('木紋（木皮／系統板）', '深胡桃', 'dveneer', '#4e3525'),
+  HB('溝縫木紋', '白橡溝縫', 'dgroove', '#e2cfae', { gc: '#a89574' }), HB('溝縫木紋', '天然橡木溝縫', 'dgroove', '#cba273', { gc: '#8a6a48' }),
+  HB('溝縫木紋', '胡桃溝縫', 'dgroove', '#7a5236', { gc: '#3d2818' }),
+  HB('素色（膚感板／美耐板）', '純白', 'dmatte', '#f7f6f2'), HB('素色（膚感板／美耐板）', '奶油白', 'dmatte', '#f1e7d3'),
+  HB('素色（膚感板／美耐板）', '奶茶', 'dmatte', '#cdb79c'), HB('素色（膚感板／美耐板）', '暖灰', 'dmatte', '#cdc7bd'),
+  HB('素色（膚感板／美耐板）', '水泥灰', 'dmatte', '#a8a7a2'), HB('素色（膚感板／美耐板）', '深灰', 'dmatte', '#5c5e61'),
+  HB('素色（膚感板／美耐板）', '炭黑', 'dmatte', '#2f3134'), HB('素色（膚感板／美耐板）', '莫蘭迪藍', 'dmatte', '#8a9cab'),
+  HB('素色（膚感板／美耐板）', '鼠尾草綠', 'dmatte', '#a8b498'),
+  HB('鋼琴烤漆', '亮白', 'dgloss', '#f7f6f2'), HB('鋼琴烤漆', '亮灰', 'dgloss', '#9a9c9e'), HB('鋼琴烤漆', '亮黑', 'dgloss', '#1f2023'),
+  HB('岩板／石紋', '爵士白', 'dslab', '#f1f0ec', { c2: '#8a8a90' }), HB('岩板／石紋', '卡拉拉白', 'dslab', '#eceeee', { c2: '#b4b6ba' }),
+  HB('岩板／石紋', '雪花灰', 'dslab', '#c9c9c7', { c2: '#f2f2ee' }), HB('岩板／石紋', '黑金', 'dslab', '#262628', { c2: '#c9a96a' }),
+  HB('鏡面', '明鏡', 'dmirror', '#d6dde0'), HB('鏡面', '灰鏡', 'dmirror', '#6b7075'), HB('鏡面', '茶鏡', 'dmirror', '#8a7462'),
+];
+const HIDDEN_SRC = [['wall', '同牆面（延續兩側牆面花色）'], ['board', '市售門片花色'], ['fin', '自訂（油漆／特殊漆／壁紙／磁磚）']];
+const HIDDEN_HANDLES = { push: '按壓式反彈器（無把手）', groove: '隱藏凹槽把手', bar: '細長線條把手' };
+const hiddenBoard = o => HIDDEN_BOARDS[o.hb] || HIDDEN_BOARDS[1];
+// 門片某一面（'A'＝+n、'B'＝-n）的花色；wallF 為該側牆面花色
+function hiddenFace(o, sd, wallF) {
+  const flush = (o.side || 1) > 0 ? 'B' : 'A', src = o.hk || 'wall';
+  if (src === 'wall' || (o.hOne && sd !== flush)) return wallF;
+  return src === 'board' ? hiddenBoard(o).f : (o.hf || DEF_FIN());
+}
+function hiddenUI(o) {
+  const out = [row('門片花色', selIn(o.hk || 'wall', HIDDEN_SRC, v => { o.hk = v; if (v === 'board') o.hb ??= 1; if (v === 'fin') o.hf ??= DEF_FIN(); }))];
+  if (o.hk === 'board') {
+    const cur = hiddenBoard(o), box = el('div', { className: 'finbox' }, [el('h4', { textContent: `目前：${cur.cat}・${cur.name}` })]);
+    for (const cat of [...new Set(HIDDEN_BOARDS.map(b => b.cat))]) {
+      const sw = el('div', { className: 'sw' });
+      HIDDEN_BOARDS.forEach((b, i) => {
+        if (b.cat !== cat) return;
+        const bt = el('button', { title: b.name, className: i === (o.hb ?? 1) ? 'on' : '' });
+        bt.style.background = b.f.c2 ? `linear-gradient(135deg, ${b.f.c} 55%, ${b.f.c2} 60%, ${b.f.c} 66%)` : b.f.tp === 'dgroove' ? `repeating-linear-gradient(90deg, ${b.f.c} 0 5px, ${b.f.gc} 5px 6px)` : b.f.c;
+        bt.onclick = () => { checkpoint(); o.hb = i; changed(); }; sw.append(bt);
+      });
+      box.append(el('div', { className: 'hint', textContent: cat }), sw);
+    }
+    out.push(box);
+  } else if (o.hk === 'fin') out.push(finUI('門片花色（自訂）', o.hf || DEF_FIN(), f => o.hf = f));
+  if (o.hk === 'board' || o.hk === 'fin') out.push(chkIn(' 只用在平齊面（推門側），另一面同牆面', !!o.hOne, v => o.hOne = v));
+  out.push(
+    row('把手', selIn(o.hh || 'push', Object.entries(HIDDEN_HANDLES), v => o.hh = v)),
+    row('開門角度', numIn(o.ang ?? 75, v => o.ang = v, { step: 15, min: 0, max: 110 }), document.createTextNode('°（3D；0＝關閉）')),
+    chkIn(' 門片到頂（門高＝牆高，無上方牆）', !!o.full, v => { const w = wallById(o.wall); o.full = v; if (v) { o.h0 = o.h; o.h = w?.h || SET.wallH; } else o.h = o.h0 || 2100; }),
+    el('p', { className: 'hint', textContent: '隱藏門：無門框線板、暗鉸鏈，門片與牆面平齊於推門側；門片花色與牆面一致時隱藏效果最好。' }));
+  return out;
+}
+// 門扇：hs 鉸鏈位置、len 寬、cd 關門方向（+1 朝 +u）、main 主扇（裝鎖）
+function entryLeaves(o) {
+  const s0 = o.s - o.w / 2, s1 = o.s + o.w / 2, lf = o.leaf ?? 1, f = !!o.flip, g = 10;
+  if (lf === 2) return [{ hs: s0, len: o.w / 2 - g, cd: 1, main: !f }, { hs: s1, len: o.w / 2 - g, cd: -1, main: f }];
+  if (lf === 'sub') {
+    const sub = clamp(o.w - 950, 300, o.w * .45), m = o.w - sub;
+    return f ? [{ hs: s1, len: m - g, cd: -1, main: true }, { hs: s0, len: sub - g, cd: 1, main: false }]
+      : [{ hs: s0, len: m - g, cd: 1, main: true }, { hs: s1, len: sub - g, cd: -1, main: false }];
+  }
+  return [f ? { hs: s1, len: o.w - 20, cd: -1, main: true } : { hs: s0, len: o.w - 20, cd: 1, main: true }];
+}
+// 室內側（以牆法線 n 的正負表示）：自動判斷哪一側在房間內
+function entryInSide(o, w) {
+  const t = sg => M.rooms.some(r => r.pts.length > 2 && pip(at(w, o.s, sg * (w.t / 2 + 300)), r.pts));
+  const a = t(1), b = t(-1), v = a && !b ? 1 : b && !a ? -1 : (o.side || 1);
+  return o.ioFlip ? -v : v;
+}
+function setEntryLeaf(o, v) {
+  o.leaf = v;
+  if (o.w < ENTRY_W[v] - 100 || (v === 1 && o.w > 1250)) o.w = fitOpeningW(o, ENTRY_W[v]);
+}
+function entryUI(o) {
+  const dc = o.dc || '#4a4d52', out = [
+    row('門扇', selIn(String(o.leaf ?? 1), [['1', '單扇'], ['sub', '子母門'], ['2', '對開']], v => setEntryLeaf(o, v === 'sub' ? 'sub' : +v))),
+    row('款式', selIn(o.design || 'groove', Object.entries(ENTRY_DESIGNS), v => o.design = v)),
+    row('門色', colorIn(dc, c => o.dc = c)), swatches(ENTRY_COLORS, dc, c => o.dc = c),
+    row('開門角度', numIn(o.ang ?? 75, v => o.ang = v, { step: 15, min: 0, max: 110 }), document.createTextNode('°（3D；0＝關閉）')),
+    row('門鎖', selIn(o.lock || 'lever', Object.entries(ENTRY_LOCKS), v => o.lock = v)),
+    chkIn(' 貓眼', !!o.peep, v => o.peep = v),
+    chkIn(' 門弓器（自動關門）', !!o.closer, v => o.closer = v),
+    chkIn(' 室內／室外側互換', !!o.ioFlip, v => o.ioFlip = v),
+  ];
+  if (o.lock === 'arpha') out.push(el('p', { className: 'hint', textContent: 'arpha V1 Pro：推拉式全自動智慧鎖，2.1 吋觸控螢幕、德製 25 dB 靜音鎖體、訪客語音留言；室內機械旋鈕、室外 Type-C 緊急供電。3D 尺寸依 V1 官方規格：室外 483×80×41 mm、室內 498×80×81 mm，適用門厚 40–120 mm（本門 50 mm）。V1 Pro 官方未公布外型尺寸，模型為近似示意。' }));
+  return out;
+}
+const shadeHex = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(clamp(parseInt(hex.slice(i, i + 2), 16) * k, 0, 255)).toString(16).padStart(2, '0')).join('');
+// 圓角面板幾何：中心在 (0,0)，z 由 0 到 d（公尺）
+function rrGeo(THREE, w, h, d, r) {
+  const bv = Math.min(r * .5, d * .3), bs = bv * .8, W = w - 2 * bs, Hh = h - 2 * bs, R = Math.max(.001, Math.min(r - bs, W / 2, Hh / 2)), x = -W / 2, y = -Hh / 2;
+  const s = new THREE.Shape();
+  s.moveTo(x + R, y); s.lineTo(x + W - R, y); s.quadraticCurveTo(x + W, y, x + W, y + R); s.lineTo(x + W, y + Hh - R);
+  s.quadraticCurveTo(x + W, y + Hh, x + W - R, y + Hh); s.lineTo(x + R, y + Hh); s.quadraticCurveTo(x, y + Hh, x, y + Hh - R);
+  s.lineTo(x, y + R); s.quadraticCurveTo(x, y, x + R, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.0005, d - 2 * bv), bevelEnabled: true, bevelThickness: bv, bevelSize: bs, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, bv); return g;
+}
+// 螢幕材質：深色底＋微發光（避免色調映射後變白）
+function scrMat(c, k) { const key = 'scr|' + c + '|' + k; if (!T.mats.has(key)) T.mats.set(key, new T.THREE.MeshStandardMaterial({ color: '#05070b', emissive: c, emissiveIntensity: k, roughness: .15 })); return T.mats.get(key); }
+// arpha V1 Pro 鎖：原點在面板背面中心，+z 朝外（公尺）
+function arphaLock3D(THREE, outdoor) {
+  const g = new THREE.Group(); g.name = outdoor ? 'arpha V1 Pro 室外面板' : 'arpha V1 Pro 室內面板';
+  const body = mat('#2a2a2e', { rough: .32, metal: .75 }), gold = mat('#b8975a', { rough: .28, metal: .9 }), gloss = mat('#0b0b0d', { rough: .08, metal: .3 });
+  const add = (geo, m, x, y, z, rx = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.x = rx; k.castShadow = true; g.add(k); return k; };
+  const cyl = (r, l, m, x, y, z) => add(new THREE.CylinderGeometry(r, r, l, 24), m, x, y, z + l / 2, Math.PI / 2);
+  if (outdoor) {
+    const [w, h, d] = ARPHA.out.map(v => v / 1000);
+    add(rrGeo(THREE, w + .004, h + .004, .008, .022), gold, 0, 0, 0);
+    add(rrGeo(THREE, w, h, d - .006, .02), body, 0, 0, .006);
+    const f = d;
+    add(rrGeo(THREE, .058, .07, .003, .012), gloss, 0, .186, f - .001);                    // 鏡頭／感測模組
+    cyl(.0065, .002, mat('#111827', { rough: .05, metal: .6 }), -.014, .19, f + .001); cyl(.0035, .002, scrMat('#dc2626', .9), .014, .19, f + .001);
+    add(rrGeo(THREE, .052, .062, .003, .008), gloss, 0, .108, f - .001);                    // 2.1 吋觸控螢幕
+    add(new THREE.PlaneGeometry(.036, .046), scrMat('#1d4ed8', .45), 0, .108, f + .0025);
+    add(rrGeo(THREE, .058, .1, .003, .01), gloss, 0, .012, f - .001);                       // 觸控密碼區
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(new THREE.CircleGeometry(.0026, 10), emisMat('#e5e7eb', .7), (j - 1) * .016, .044 - i * .021, f + .0025);
+    cyl(.014, .003, gold, 0, -.072, f - .001); cyl(.0105, .004, gloss, 0, -.072, f - .001);   // 指紋辨識
+    add(rrGeo(THREE, .046, .13, .03, .012), gold, 0, -.17, f - .004);                       // 推拉握把
+    add(rrGeo(THREE, .03, .09, .006, .006), body, 0, -.17, f + .024);
+    cyl(.0028, .002, gloss, 0, -.232, f);                                                    // Type-C 緊急供電
+  } else {
+    const [w, h, d] = ARPHA.inn.map(v => v / 1000);
+    add(rrGeo(THREE, w, h, .045, .02), body, 0, 0, 0);
+    add(rrGeo(THREE, .056, .075, .003, .008), gloss, 0, .165, .044);
+    add(new THREE.PlaneGeometry(.044, .06), scrMat('#2563eb', .4), 0, .165, .0475);         // 室內螢幕
+    cyl(.024, d - .045 - .012, gold, 0, -.01, .045);                                         // 機械旋鈕
+    add(new THREE.BoxGeometry(.044, .012, .014), body, 0, -.01, d - .005);
+    add(rrGeo(THREE, .05, .14, .02, .012), gold, 0, -.15, .042);                             // 推拉握把
+    add(new THREE.BoxGeometry(.06, .002, .002), gloss, 0, -.235, .046);                     // 電池蓋縫
+  }
+  return g;
+}
+// 一般把手／長型推拉把手（原點面板背面，+z 朝外；lever 指向鉸鏈 -x）
+function handle3D(THREE, kind, sx = 1) {
+  const g = new THREE.Group(), m = mat(kind === 'pull' ? '#9ca3af' : '#c0c4c9', { rough: .25, metal: .9 });
+  const B = (w, h, d, x, y, z) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z + d / 2); k.castShadow = true; g.add(k); };
+  if (kind === 'pull') { B(.026, .9, .026, 0, 0, .045); B(.014, .014, .045, 0, .38, 0); B(.014, .014, .045, 0, -.38, 0); }
+  else { B(.06, .2, .012, 0, 0, 0); B(.022, .022, .05, 0, .02, .012); B(.13, .02, .02, -.055 * sx, .02, .045); B(.014, .02, .006, 0, -.06, .012); }
+  return g;
+}
+// 玄關門扇：x 由鉸鏈 0 到 len，y 由 0 到 lh，z 為門厚中心；zIn 為室內面方向（公尺）
+function entryLeaf3D(THREE, o, len, lh, zIn, main) {
+  const g = new THREE.Group(), th = ENTRY_T / 1000, dc = o.dc || '#4a4d52', light = parseInt(dc.slice(1, 3), 16) > 160;
+  const dm = mat(dc, { rough: .45, metal: .25 }), dk = mat(shadeHex(dc, light ? .78 : .55), { rough: .5, metal: .25 }), lt = mat(shadeHex(dc, light ? 1.04 : 1.28), { rough: .45, metal: .25 });
+  const B = (w, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = k.receiveShadow = true; g.add(k); return k; };
+  const des = o.design || 'groove', faces = [1, -1];
+  if (des === 'glass' && len > .5) {
+    const gx0 = Math.max(.12, len * .22), gx1 = len - Math.max(.12, len * .22), gy0 = .95, gy1 = lh - .32;
+    B(len, gy0, th, len / 2, gy0 / 2, 0, dm); B(len, lh - gy1, th, len / 2, (gy1 + lh) / 2, 0, dm);
+    B(gx0, gy1 - gy0, th, gx0 / 2, (gy0 + gy1) / 2, 0, dm); B(len - gx1, gy1 - gy0, th, (gx1 + len) / 2, (gy0 + gy1) / 2, 0, dm);
+    B(gx1 - gx0, gy1 - gy0, .008, (gx0 + gx1) / 2, (gy0 + gy1) / 2, 0, mat('#c7d2d6', { opacity: .45, rough: .25 }));
+    const iron = mat('#18181b', { rough: .6, metal: .6 }), nb = Math.max(2, Math.round((gx1 - gx0) / .07));
+    for (const sg of faces) {
+      for (let i = 1; i < nb; i++) B(.012, gy1 - gy0, .012, gx0 + (gx1 - gx0) * i / nb, (gy0 + gy1) / 2, sg * (th / 2 - .006), iron);
+      for (const yy of [gy0 + .02, (gy0 + gy1) / 2, gy1 - .02]) B(gx1 - gx0, .014, .014, (gx0 + gx1) / 2, yy, sg * (th / 2 - .004), iron);
+      for (let i = 0; i < nb; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.022, .004, 6, 16), iron); ring.position.set(gx0 + (gx1 - gx0) * (i + .5) / nb, (gy0 + gy1) / 2 + .11, sg * (th / 2 - .004)); g.add(ring); }
+    }
+  } else B(len, lh, th, len / 2, lh / 2, 0, dm);
+  for (const sg of faces) {
+    const z = sg * (th / 2 + .0008), zo = sg * (th / 2 + .005), outer = sg !== zIn;
+    if (des === 'groove') for (let y = .2; y < lh - .15; y += .16) B(len - .12, .008, .002, len / 2, y, z, dk);
+    else if (des === 'flat') for (const [w, h, x, y] of [[len - .12, .008, len / 2, .06], [len - .12, .008, len / 2, lh - .06], [.008, lh - .12, .06, lh / 2], [.008, lh - .12, len - .06, lh / 2]]) B(w, h, .002, x, y, z, dk);
+    else if (des === 'panel') {
+      const cols = len > .7 ? 2 : 1, rows = 3, m = .09, gap = .08, pw = (len - 2 * m - (cols - 1) * gap) / cols, hs = [.62, .62, lh - 2 * m - 2 * gap - 1.24];
+      let y = m;
+      for (let r = 0; r < rows; r++) {
+        const ph = r === 2 ? Math.max(.2, hs[2]) : hs[r];
+        for (let c = 0; c < cols; c++) {
+          const x = m + pw / 2 + c * (pw + gap);
+          B(pw, ph, .01, x, y + ph / 2, zo, lt);
+          for (const [w, h, dx, dy] of [[pw, .018, 0, -ph / 2], [pw, .018, 0, ph / 2], [.018, ph, -pw / 2, 0], [.018, ph, pw / 2, 0]]) B(w, h, .016, x + dx, y + ph / 2 + dy, sg * (th / 2 + .008), dk);
+        }
+        y += ph + gap;
+      }
+    } else if (des === 'grille' && outer) {
+      const n = Math.max(3, Math.floor((len - .1) / .07));
+      for (let i = 0; i < n; i++) B(.032, lh - .16, .02, .05 + (len - .1) * (i + .5) / n, lh / 2, sg * (th / 2 + .01), i % 2 ? lt : dk);
+    } else if (des === 'grille') B(len - .12, .008, .002, len / 2, lh / 2, z, dk);
+  }
+  const lx = len - .075;
+  if (main) for (const sg of faces) {
+    const outer = sg !== zIn;
+    const hw = o.lock === 'arpha' ? arphaLock3D(THREE, outer) : handle3D(THREE, o.lock === 'pull' ? 'pull' : 'lever', sg);
+    hw.position.set(lx, o.lock === 'pull' ? 1.0 : ARPHA.y / 1000, sg * th / 2);
+    if (sg < 0) hw.rotation.y = Math.PI;
+    g.add(hw);
+  } else if (o.leaf === 2) for (const sg of faces) {
+    const hw = o.lock === 'arpha' || o.lock === 'pull' ? handle3D(THREE, 'pull', sg) : handle3D(THREE, 'lever', sg);
+    hw.position.set(lx, o.lock === 'lever' || !o.lock ? ARPHA.y / 1000 : 1.0, sg * th / 2); if (sg < 0) hw.rotation.y = Math.PI;
+    g.add(hw);
+  }
+  if (main && o.peep) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, th + .012, 16), mat('#b8975a', { rough: .3, metal: .9 })); p.rotation.x = Math.PI / 2; p.position.set(len / 2, Math.min(1.55, lh - .2), 0); g.add(p); }
+  if (main && o.closer) { B(.26, .055, .06, .2, lh - .06, zIn * (th / 2 + .03), mat('#9ca3af', { rough: .35, metal: .7 })); B(.3, .018, .02, .36, lh - .03, zIn * (th / 2 + .07), mat('#6b7280', { rough: .35, metal: .7 })); }
+  g.traverse(k => { if (k.isMesh) k.castShadow = k.receiveShadow = true; });
+  return g;
+}
+
+
 // 多片拉門配置：n 片、最多 3 軌，相鄰門片在不同軌道並重疊 ov；開啟時往起始端（flip 決定）疊合
 function slideLayout(o, wallT) {
   const n = clamp(Math.round(o.panels || 2), 2, 5), T = Math.min(n, 3), ov = 50;
@@ -1046,7 +1550,7 @@ function slideLayout(o, wallT) {
 function doorGeom(o, w) {
   const { n } = wInfo(w), h = w.t / 2, s0 = o.s - o.w / 2, s1 = o.s + o.w / 2, side = o.side || 1, dir = o.flip ? -1 : 1;
   const st = o.style || 'swing', out = [];
-  const fill = o.glass ? 'rgba(147,197,253,.75)' : '#ead9c3';
+  const fill = isAluDoor(o) ? (aluSegs(o).every(q => q.m === 'metal' || q.m === 'wood' || q.m === 'black' || q.m === 'mirror') ? '#9ca3af' : 'rgba(147,197,253,.75)') : '#ead9c3';
   const L = (a, b, x = {}) => out.push({ k: 'line', a, b, ...x });
   const leaf = (hs, os) => {
     const H = at(w, hs, side * h), O = at(w, os, side * h), len = Math.abs(os - hs);
@@ -1058,7 +1562,16 @@ function doorGeom(o, w) {
     const a = at(w, sa, d), b = at(w, sb, d), sg = Math.sign(sb - sa), k = Math.min(90, Math.abs(sb - sa) * .4);
     L(a, b, { lw: 1 }); L(b, at(w, sb - sg * k, d + k * .55), { lw: 1 }); L(b, at(w, sb - sg * k, d - k * .55), { lw: 1 });
   };
-  if (st === 'double') { leaf(s0, o.s); leaf(s1, o.s); }
+  if (st === 'entry') {
+    const LV = entryLeaves(o), ins = entryInSide(o, w);
+    for (const q of LV) leaf(q.hs, q.hs + q.cd * q.len);
+    for (const sg of [-1, 1]) { const q0 = at(w, s0 - 40, sg * (h + 18)), q1 = at(w, s1 + 40, sg * (h + 18)); L(q0, q1, { lw: 1, c: '#52525b' }); }
+    const m = LV.find(q => q.main);
+    if (m) { const se = m.hs + m.cd * (m.len - 75), ar = o.lock === 'arpha';
+      for (const sg of [-1, 1]) { const d0 = sg * (h + 2), d1 = sg * (h + (ar ? (sg === ins ? 81 : 41) : 30));
+        out.push({ k: 'poly', pts: [at(w, se - 40, d0), at(w, se + 40, d0), at(w, se + 40, d1), at(w, se - 40, d1)], fill: ar ? '#b8975a' : '#9ca3af', c: '#3f3f46', lw: 1 }); } }
+  }
+  else if (st === 'double') { leaf(s0, o.s); leaf(s1, o.s); }
   else if (st === 'slide') {
     const pt = 40, d0 = side * (h + 6), d1 = side * (h + 6 + pt);
     L(at(w, dir > 0 ? s0 : s0 - o.w, side * (h + pt + 24)), at(w, dir > 0 ? s1 + o.w : s1, side * (h + pt + 24)), { dash: true });
@@ -1666,7 +2179,7 @@ $('tools').addEventListener('click', e => { const b = e.target.closest('button')
     if (item.cat !== cat) { cat = item.cat; const h = document.createElement('div'); h.className = 'lib-cat'; h.textContent = cat; lib.appendChild(h); grid = document.createElement('div'); grid.className = 'lib'; lib.appendChild(grid); }
     const b = document.createElement('button');
     b.innerHTML = `${item.name}<small>${item.w}×${item.d}</small>`;
-    b.onclick = () => { setTool('place'); tool.ghost = { kind: item.kind, name: item.name, w: item.w, d: item.d, h: item.h, color: item.color, rot: 0, x: mouseW.x, y: mouseW.y, ...(item.cab ? { cab: JSON.parse(JSON.stringify(item.cab)) } : {}) }; redraw(); };
+    b.onclick = () => { setTool('place'); tool.ghost = { kind: item.kind, name: item.name, w: item.w, d: item.d, h: item.h, color: item.color, rot: 0, x: mouseW.x, y: mouseW.y, ...(item.cab ? { cab: JSON.parse(JSON.stringify(item.cab)) } : {}), ...(item.scr ? { scr: JSON.parse(JSON.stringify(item.scr)) } : {}) }; redraw(); };
     grid.appendChild(b);
   });
 })();
@@ -2133,14 +2646,15 @@ function renderProps() {
     if (isDoor) {
       const sl = isSliding(o), st = o.style || 'swing';
       box.append(row('門型', selIn(st, Object.entries(DOOR_STYLES), v => setDoorStyle(o, v))));
+      if (st === 'entry') box.append(...entryUI(o));
+      if (st === 'hidden') box.append(...hiddenUI(o));
       if (st === 'bypass') box.append(row('片數', selIn(String(clamp(o.panels || 2, 2, 5)), [['2', '2 片'], ['3', '3 片'], ['4', '4 片'], ['5', '5 片']], v => setPanels(o, +v)), document.createTextNode(`每片約 ${Math.round(slideLayout(o, wallById(o.wall)?.t || 120).pw)} mm`)));
       if (sl) box.append(
         row('開啟程度', numIn(Math.round((o.open ?? .5) * 100), v => o.open = v / 100, { step: 10, min: 0, max: 100 }), document.createTextNode('%（3D）')),
-        chkIn(' 玻璃門片', !!o.glass, v => o.glass = v),
-        chkIn(' 滑動方向換邊（左/右）', o.flip, v => o.flip = v));
-      if (st === 'swing' || st === 'double' || st === 'slide') box.append(chkIn(st === 'slide' ? ' 軌道換到牆的另一面' : ' 反轉開門方向（內/外）', o.side < 0, v => o.side = v ? -1 : 1));
-      if (st === 'swing') box.append(chkIn(' 鉸鏈換邊（左/右）', o.flip, v => o.flip = v));
-      box.append(el('div', { className: 'grp', style: 'margin-top:6px' }, (st === 'bypass' ? ['1500', '1800', '2400', '3000', '3600'] : sl || st === 'double' ? ['900', '1200', '1500', '1800', '2400'] : ['750', '800', '900', '1000']).map(wd => el('button', { className: 'btn', textContent: wd, style: 'flex:1', onclick: () => { checkpoint(); o.w = fitOpeningW(o, +wd); changed(); } }))));
+        chkIn(' 滑動方向換邊（左/右）', o.flip, v => o.flip = v), ...aluUI(o));
+      if (st === 'swing' || st === 'double' || st === 'slide' || st === 'entry' || st === 'hidden') box.append(chkIn(st === 'slide' ? ' 軌道換到牆的另一面' : ' 反轉開門方向（內/外）', o.side < 0, v => o.side = v ? -1 : 1));
+      if (st === 'swing' || st === 'entry' || st === 'hidden') box.append(chkIn(' 鉸鏈換邊（左/右）', o.flip, v => o.flip = v));
+      box.append(el('div', { className: 'grp', style: 'margin-top:6px' }, (st === 'entry' ? ['900', '1000', '1100', '1300', '1500', '1800'] : st === 'bypass' ? ['1500', '1800', '2400', '3000', '3600'] : sl || st === 'double' ? ['900', '1200', '1500', '1800', '2400'] : ['750', '800', '900', '1000']).map(wd => el('button', { className: 'btn', textContent: wd, style: 'flex:1', onclick: () => { checkpoint(); o.w = fitOpeningW(o, +wd); changed(); } }))));
     }
     box.append(del);
   } else if (sel.type === 'room') {
@@ -2169,6 +2683,7 @@ function renderProps() {
       row('X', numIn(o.x, v => o.x = v, { min: -1e7 })), row('Y', numIn(o.y, v => o.y = v, { min: -1e7 })),
       row('顏色', c),
       ...(o.kind === 'cabinet' ? cabProps(o) : []),
+      ...(o.kind === 'screen' ? screenProps(o) : []),
       el('button', { className: 'btn full', textContent: '複製', onclick: () => { checkpoint(); const f = { ...JSON.parse(JSON.stringify(o)), id: nid(), x: o.x + 200, y: o.y + 200 }; M.furns.push(f); sel = { type: 'furn', id: f.id }; changed(); } }),
       del);
   } else if (sel.type === 'beam') {
@@ -2949,6 +3464,16 @@ function pasteAt(p) {
 function duplicateSel() { const keep = clip; copySel(); if (clip && clip !== keep) pasteAt({ x: clip.ref.x + 300, y: clip.ref.y + 300 }); clip = keep || clip; }
 
 function setDoorStyle(o, st) {
+  if (st === 'entry') {
+    const lf = o.style === 'double' || o.w >= 1500 ? 2 : o.w >= 1200 ? 'sub' : 1;
+    o.style = 'entry'; o.leaf ??= lf; o.design ??= 'groove'; o.dc ??= '#4a4d52'; o.lock ??= 'lever'; o.ang ??= 75;
+    if (o.h < 2100) o.h = 2100;
+    if (o.w < 900) o.w = fitOpeningW(o, ENTRY_W[o.leaf]);
+    return;
+  }
+  if (o.style === 'entry') o.style = o.leaf === 2 ? 'double' : 'swing';
+  if (st === 'hidden') { o.hk ??= 'wall'; o.hh ??= 'push'; o.ang ??= 75; }
+  if (o.style === 'hidden' && st !== 'hidden' && o.full) { o.full = false; o.h = o.h0 || 2100; }
   const was = isSliding(o) || o.style === 'double';
   o.style = st;
   if (isSliding(o)) { o.open ??= .5; o.glass ??= false; }
@@ -3085,17 +3610,36 @@ function ctxItems(p) {
     N.push(row('高度', numIn(o.h, v => o.h = v, { min: 100 }), mm()));
     if (isDoor) {
       const st = o.style || 'swing', sl = isSliding(o);
-      N.push(chips('門型', [['swing', '單開'], ['double', '雙開'], ['slide', '單拉'], ['bypass', '多片'], ['pocket', '入牆']], st, v => setDoorStyle(o, v)));
+      N.push(chips('門型', [['swing', '單開'], ['double', '雙開'], ['slide', '單拉'], ['bypass', '多片'], ['pocket', '入牆'], ['entry', '玄關門'], ['hidden', '隱藏門']], st, v => setDoorStyle(o, v)));
+      if (st === 'hidden') {
+        N.push(chips('花色', [['wall', '同牆面'], ['board', '門片花色'], ['fin', '自訂']], o.hk || 'wall', v => { o.hk = v; if (v === 'board') o.hb ??= 1; if (v === 'fin') o.hf ??= DEF_FIN(); }));
+        if (o.hk === 'board') N.push(chips('門片', HIDDEN_BOARDS.map((b, i) => [i, b.name.replace(/（.*）/, '')]), o.hb ?? 1, v => o.hb = +v));
+        N.push(chips('把手', [['push', '按壓'], ['groove', '凹槽'], ['bar', '線條']], o.hh || 'push', v => o.hh = v));
+        N.push(chips('開門', [[0, '關'], [45, '45°'], [75, '75°'], [90, '90°']], o.ang ?? 75, v => o.ang = +v));
+      }
+      if (st === 'entry') {
+        N.push(chips('門扇', [[1, '單扇'], ['sub', '子母'], [2, '對開']], o.leaf ?? 1, v => setEntryLeaf(o, v)));
+        N.push(chips('款式', Object.entries(ENTRY_DESIGNS).map(([k, t]) => [k, t.replace('防盜門', '')]), o.design || 'groove', v => o.design = v));
+        N.push(chips('門色', ENTRY_COLORS.map(([t, c]) => [c, t]), o.dc || '#4a4d52', v => o.dc = v));
+        N.push(chips('門鎖', [['lever', '把手'], ['pull', '推拉把手'], ['arpha', 'arpha V1 Pro']], o.lock || 'lever', v => o.lock = v));
+        N.push(chips('開門', [[0, '關'], [45, '45°'], [75, '75°'], [90, '90°']], o.ang ?? 75, v => o.ang = +v));
+      }
       if (st === 'bypass') N.push(chips('片數', [[2, '2 片'], [3, '3 片'], [4, '4 片'], [5, '5 片']], clamp(o.panels || 2, 2, 5), v => setPanels(o, +v)));
-      N.push(chips('門寬', (st === 'bypass' ? [[1200], [1500], [1800], [2400], [3000], [3600]] : sl || st === 'double' ? [[900], [1200], [1500], [1800], [2400]] : [[700], [750], [800], [900], [1000], [1200]]), o.w, v => o.w = fitOpeningW(o, +v)));
+      N.push(chips('門寬', (st === 'entry' ? [[900], [1000], [1100], [1300], [1500], [1800]] : st === 'bypass' ? [[1200], [1500], [1800], [2400], [3000], [3600]] : sl || st === 'double' ? [[900], [1200], [1500], [1800], [2400]] : [[700], [750], [800], [900], [1000], [1200]]), o.w, v => o.w = fitOpeningW(o, +v)));
       if (sl) {
         N.push(chips('開啟', [[0, '關'], [.25, '25%'], [.5, '50%'], [.75, '75%'], [1, '全開']], o.open ?? .5, v => o.open = +v));
-        N.push(chips('門片', [['wood', '木門'], ['glass', '玻璃']], o.glass ? 'glass' : 'wood', v => o.glass = v === 'glass'));
+        N.push(chips('門片', [['wood', '木門'], ['alu', '鋁框']], isAluDoor(o) ? 'alu' : 'wood', v => { o.alu = v === 'alu'; o.glass = false; if (o.alu) { o.af ??= 'sblack'; o.fw ??= 30; o.segs ??= [{ m: 'clear' }]; } }));
+        if (isAluDoor(o)) {
+          N.push(chips('框色', Object.entries(ALU_FINISHES).map(([k, v]) => [k, v.name.replace('噴砂', '')]), o.af || 'sblack', v => { o.af = v; delete o.afc; }));
+          N.push(chips('分層', [[1], [2], [3], [4], [5], [6]], aluSegs(o).length, v => setAluLayers(o, +v)));
+          N.push(chips('樣式', ALU_PRESETS.map(([t], i) => [i, t]), -1, v => o.segs = ALU_PRESETS[+v][1]()));
+          N.push(chips('玻璃', Object.entries(LAYER_MATS).filter(([k]) => k !== 'metal' && k !== 'wood').map(([k, v]) => [k, v.name.replace(/（.*）/, '')]), '', v => o.segs = aluSegs(o).map(q => q.m === 'metal' || q.m === 'wood' ? q : { ...q, m: v })));
+        }
       }
       sep();
-      if (st === 'swing' || st === 'double') N.push(menuBtn('反轉開門方向（內／外）', () => { checkpoint(); o.side = -o.side; changed(); }, { keep: true }));
+      if (st === 'swing' || st === 'double' || st === 'entry' || st === 'hidden') N.push(menuBtn('反轉開門方向（內／外）', () => { checkpoint(); o.side = -o.side; changed(); }, { keep: true }));
       if (st === 'slide') N.push(menuBtn('軌道換到牆的另一面', () => { checkpoint(); o.side = -o.side; changed(); }, { keep: true }));
-      if (st === 'swing') N.push(menuBtn('鉸鏈換邊（左／右）', () => { checkpoint(); o.flip = !o.flip; changed(); }, { keep: true }));
+      if (st === 'swing' || st === 'entry' || st === 'hidden') N.push(menuBtn('鉸鏈換邊（左／右）', () => { checkpoint(); o.flip = !o.flip; changed(); }, { keep: true }));
       if (sl) N.push(menuBtn('滑動方向換邊（左／右）', () => { checkpoint(); o.flip = !o.flip; changed(); }, { keep: true }));
       N.push(menuBtn('改為窗', () => { checkpoint(); Object.assign(o, { type: 'window', h: 1200, sill: 900 }); changed(); }));
     } else {
@@ -4325,6 +4869,7 @@ function buildFurn(f) {
       break;
     }
     case 'cabinet': buildCab3D(f, g, { w, d, h, c, dk, B, add }); break;
+    case 'screen': buildScreen(f, g, { w, d, h, c }); break;
     case 'model': {
       const src = modelObject(f.model);
       if (!src) { B(w, h, d, 0, 0, 0, '', mat('#9ca3af', { opacity: .35 })); break; }
@@ -4549,11 +5094,8 @@ function rebuild3D() {
         // 門扇：木門或玻璃門（鋁框＋玻璃）
         const slab = (sc, doff, len, hh, th, y0 = 0) => {
           const q = at(w, sc, doff);
-          if (!o.glass) { box(len, hh, th, q.x, q.y, y0, rotY, doorMat); return; }
-          const fw = 45, fm = mat('#4b5563', { rough: .4, metal: .5 });
-          box(len - 2 * fw, hh - 2 * fw, 8, q.x, q.y, y0 + fw, rotY, glassMat);
-          for (const sg of [-1, 1]) { const r = at(w, sc + sg * (len / 2 - fw / 2), doff); box(fw, hh, th, r.x, r.y, y0, rotY, fm); }
-          box(len, fw, th, q.x, q.y, y0, rotY, fm); box(len, fw, th, q.x, q.y, y0 + hh - fw, rotY, fm);
+          if (!isAluDoor(o)) { box(len, hh, th, q.x, q.y, y0, rotY, doorMat); return; }
+          aluSlab(o, (l, h2, t2, ds, dn, yy, m) => { const r = at(w, sc + ds, doff + dn); return box(l, h2, t2, r.x, r.y, yy, rotY, m); }, len, hh, th, y0);
         };
         const swingLeaf = (hs, closeDir, len) => {
           const Hp = at(w, hs, side * (e - 25));
@@ -4562,7 +5104,40 @@ function rebuild3D() {
           box(len, lh, 40, Hp.x + dir.x * len / 2, Hp.y + dir.y * len / 2, 0, -Math.atan2(dir.y, dir.x), doorMat);
         };
         const mu = { x: -u.x, y: -u.y };
-        if (st === 'double') { swingLeaf(o.s - o.w / 2, u, o.w / 2 - 15); swingLeaf(o.s + o.w / 2, mu, o.w / 2 - 15); }
+        if (st === 'entry') {
+          const ins = entryInSide(o, w), ang = clamp(o.ang ?? 75, 0, 110) * Math.PI / 180, od = { x: n.x * side, y: n.y * side };
+          for (const q of entryLeaves(o)) {
+            const cd = q.cd > 0 ? u : mu, Hp = at(w, q.hs, side * (e - ENTRY_T / 2 - 8));
+            const dir = { x: cd.x * Math.cos(ang) + od.x * Math.sin(ang), y: cd.y * Math.cos(ang) + od.y * Math.sin(ang) };
+            const lg = entryLeaf3D(THREE, o, q.len / 1000, (lh - 15) / 1000, q.cd * ins, q.main);
+            lg.name = doorName(o) + (q.main ? ' 主扇' : ' 副扇'); lg.position.set(Hp.x / 1000, .012, Hp.y / 1000); lg.rotation.y = -Math.atan2(dir.y, dir.x); group.add(lg);
+          }
+        } else if (st === 'hidden') {
+          const th = 40, ang = clamp(o.ang ?? 75, 0, 110) * Math.PI / 180, od = { x: n.x * side, y: n.y * side }, cd1 = o.flip ? -1 : 1;
+          const hs = (o.flip ? o.s + o.w / 2 : o.s - o.w / 2) + cd1 * 3, len = o.w - 6, hh = Math.min(o.full ? H : o.h, H) - 4, cd = cd1 > 0 ? u : mu;
+          const Hp = at(w, hs, -side * (e - th / 2)), dir = { x: cd.x * Math.cos(ang) + od.x * Math.sin(ang), y: cd.y * Math.cos(ang) + od.y * Math.sin(ang) };
+          const fA = effFin(hiddenFace(o, 'A', finAt(segA, 'A', o.s)), 1200), fB = effFin(hiddenFace(o, 'B', finAt(segB, 'B', o.s)), 1200);
+          const pz = cd1 > 0 ? fA : fB, nz = cd1 > 0 ? fB : fA, edge = mat(shadeHex(/^#[0-9a-f]{6}$/i.test(pz.c || '') ? pz.c : SET.wallColor, .92), { rough: .6 });
+          const geo = new THREE.BoxGeometry(len / 1000, hh / 1000, th / 1000), lm = new THREE.Mesh(geo, [edge, edge, edge, edge, finMaterial(pz), finMaterial(nz)]);
+          const P = geo.attributes.position, UV = geo.attributes.uv;
+          for (let i = 16; i < 24; i++) {
+            const isA = (i < 20) === (cd1 > 0), f = isA ? fA : fB, an = f.k === 'tile' ? (f.a ?? tileDef(f.tp)?.a ?? 0) * Math.PI / 180 : 0;
+            const sv = (hs + cd1 * (len / 2 + P.getX(i) * 1000)) / 1000, yv = 2 / 1000 + P.getY(i) + hh / 2000, uu = isA ? sv : -sv;
+            UV.setXY(i, uu * Math.cos(an) + yv * Math.sin(an), -uu * Math.sin(an) + yv * Math.cos(an));
+          }
+          UV.needsUpdate = true;
+          const lg = new THREE.Group(); lg.name = '隱藏門'; lg.position.set(Hp.x / 1000, .002, Hp.y / 1000); lg.rotation.y = -Math.atan2(dir.y, dir.x);
+          lm.position.set(len / 2000, hh / 2000, 0); lm.castShadow = lm.receiveShadow = true; lg.add(lm);
+          const hw = (wd, ht, dp, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(wd, ht, dp), m); k.position.set(x, y, z); k.castShadow = true; lg.add(k); };
+          const hx = len / 1000 - .07;
+          if (o.hh === 'groove') hw(.024, .32, th / 1000 + .0016, hx + .02, 1.0, 0, mat('#1c1c1e', { rough: .7 }));
+          else if (o.hh === 'bar') for (const sg of [1, -1]) { const bm = mat('#202124', { rough: .35, metal: .7 }); hw(.014, .8, .014, hx, 1.05, sg * (th / 2000 + .032), bm); for (const yy of [.7, 1.4]) hw(.01, .01, .032, hx, yy, sg * (th / 2000 + .016), bm); }
+          group.add(lg);
+          // 門縫陰影線（隱藏門無門框）
+          const gm = mat('#18181b', { rough: .9 });
+          for (const sgn of [-1, 1]) { const q = at(w, o.s + sgn * (o.w / 2 + 1)); box(4, hh, w.t + 1, q.x, q.y, 0, rotY, gm); }
+          if (!o.full && o.h < H) box(o.w + 6, 4, w.t + 1, c.x, c.y, o.h - 2, rotY, gm);
+        } else if (st === 'double') { swingLeaf(o.s - o.w / 2, u, o.w / 2 - 15); swingLeaf(o.s + o.w / 2, mu, o.w / 2 - 15); }
         else if (st === 'slide') {
           const ph = Math.min(o.h + 40, H), off = side * (e + 32);
           slab(o.s + sd * op * o.w, off, o.w + 50, ph - 10, 40);
@@ -4576,8 +5151,15 @@ function rebuild3D() {
           slab(o.s + sd * op * o.w, 0, o.w + 30, lh, pt);
         } else swingLeaf(o.flip ? o.s + o.w / 2 : o.s - o.w / 2, o.flip ? mu : u, o.w - 20);
         // 門框
+        if (st === 'entry') {
+          const fm = mat(shadeHex(o.dc || '#4a4d52', .85), { rough: .4, metal: .45 });
+          for (const sgn of [-1, 1]) { const q = at(w, o.s + sgn * (o.w / 2 + 30)); box(60, Math.min(o.h + 60, H), w.t + 30, q.x, q.y, 0, rotY, fm); }
+          if (o.h + 60 <= H) box(o.w + 120, 60, w.t + 30, c.x, c.y, o.h, rotY, fm);
+          box(o.w, 12, w.t + 40, c.x, c.y, 0, rotY, mat('#2f2f33', { rough: .25, metal: .1 }));
+        } else if (st !== 'hidden') {
         for (const sgn of [-1, 1]) { const q = at(w, o.s + sgn * (o.w / 2 + 15)); box(30, Math.min(o.h, H), w.t + 20, q.x, q.y, 0, rotY, frameMat); }
         if (o.h < H) box(o.w + 60, 30, w.t + 20, c.x, c.y, o.h, rotY, frameMat);
+        }
       }
     }
     piece(cur, L + e, 0, H);
