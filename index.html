@@ -1711,7 +1711,7 @@ function kitProps(f) {
   return out;
 }
 // ===== 櫃內細部設計（分頁編輯器）=====
-const CE = { on: false, f: null, key: null, tab: 'all', sel: -1, V: { s: 1, tx: 0, ty: 0 }, drag: null, snap: 10, doors: true, door: '' };
+const CE = { on: false, f: null, key: null, tab: 'all', sel: -1, V: { s: 1, tx: 0, ty: 0 }, drag: null, snap: 10, doors: true, door: '', draw: false, hsel: -1, hk: 'door' };
 function ceSeg() {   // 目前編輯的櫃段（一般櫃＝本身；L 型＝長邊/短邊）
   const f = CE.f; if (f.kind === 'counter') { const cab = kitOf(f); return { w: f.w, d: f.d - 20, h: f.h - clamp(cab.tt || 40, 10, 120), color: f.color, id: f.id, cab }; }
   if (!CE.key) return { w: f.w, d: f.d, h: f.h, color: f.color, id: f.id, cab: cabOf(f) };
@@ -1724,23 +1724,74 @@ function cabEdit(f, key) {
   CE.f = f; CE.key = f.kind === 'lcab' ? (key || 'a') : null; CE.tab = 'all'; CE.sel = -1; CE.on = true; CE.drag = null;
   let dlg = $('ceDlg');
   if (!dlg) {
-    document.head.append(el('style', { textContent: `#ceDlg .box{width:98vw;height:94vh;max-width:none}#ceTabs{padding:6px 14px;gap:3px;flex-wrap:wrap}#ceTabs button.on,#ceSegs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}#ceBody{flex:1;display:flex;min-height:0}#cePanel{width:330px;border-left:1px solid var(--line);overflow:auto;padding:8px 12px;font-size:13px}#cePanel h3{margin:10px 0 4px;font-size:13px}#cePanel .row{margin:4px 0}#cePanel .it{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:4px 0}#cePanel .it.on{border-color:#f59e0b;background:#fffbeb}#cePanel .it input[type=number]{width:62px}#cePanel .addg{display:flex;flex-wrap:wrap;gap:3px}#cePanel .addg .btn{padding:3px 6px;font-size:11px}@media (max-width:760px){#ceBody{flex-direction:column}#cePanel{width:auto;height:45%;border-left:0;border-top:1px solid var(--line)}}` }));
+    document.head.append(el('style', { textContent: `#ceDlg .box{width:98vw;height:94vh;max-width:none}#ceTabs{padding:6px 14px;gap:3px;flex-wrap:wrap}#ceTabs button.on,#ceSegs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}#ceBody{flex:1;display:flex;min-height:0}#cePanel{width:330px;border-left:1px solid var(--line);overflow:auto;padding:8px 12px;font-size:13px}#cePanel h3{margin:10px 0 4px;font-size:13px}#cePanel .row{margin:4px 0}#cePanel .it{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:4px 0}#ceDraw.on{background:#f59e0b;color:#fff;border-color:#f59e0b}#cePanel .it.on{border-color:#f59e0b;background:#fffbeb}#cePanel .it input[type=number]{width:62px}#cePanel .addg{display:flex;flex-wrap:wrap;gap:3px}#cePanel .addg .btn{padding:3px 6px;font-size:11px}@media (max-width:760px){#ceBody{flex-direction:column}#cePanel{width:auto;height:45%;border-left:0;border-top:1px solid var(--line)}}` }));
     dlg = el('div', { className: 'modal', id: 'ceDlg' });
     dlg.innerHTML = `<div class="box"><div class="hd"><h2 id="ceTitle">🗄 櫃內細部設計</h2><div class="grp" id="ceSegs"></div><span style="flex:1"></span>
       <label class="hint" style="margin:0">移動格距 <select id="ceSnap"><option value="1">1</option><option value="10">10</option><option value="32">32（系統孔距）</option><option value="50">50</option></select> mm</label>
       <label class="hint" style="margin:0"><input type="checkbox" id="ceDoors"> 顯示門片</label>
-      <button class="btn" id="ce3d">3D 開門檢視</button><button class="btn primary" id="ceClose">完成</button></div>
+      <button class="btn" id="ceDraw" title="在立面圖上拖曳畫出門片">✏️ 手繪門片</button><button class="btn" id="ce3d">3D 開門檢視</button><button class="btn primary" id="ceClose">完成</button></div>
       <div class="hd grp" id="ceTabs"></div>
       <div id="ceBody"><div id="ceWrap" style="flex:1;position:relative;min-width:0;min-height:0"><canvas id="ceCv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas><div class="hint" style="position:absolute;left:8px;bottom:4px;margin:0;pointer-events:none">點選格子切換分頁；顯示門片時點門片可個別設定（取消「顯示門片」即可拖曳元件調整高度）；拖曳隔板調整格寬。</div></div><div id="cePanel"></div></div></div>`;
     document.body.append(dlg);
     $('ceClose').onclick = () => { CE.on = false; dlg.classList.remove('on'); changed(); };
     $('ceSnap').onchange = e => CE.snap = +e.target.value;
     $('ceDoors').onchange = e => { CE.doors = e.target.checked; ceDraw(); };
+    $('ceDraw').onclick = () => ceSetDraw(!CE.draw);
     $('ce3d').onclick = () => { $('cabOpen').checked = true; CE.on = false; dlg.classList.remove('on'); changed(); document.querySelector('[data-v="3d"]')?.click(); };
     const cv = $('ceCv'); cv.addEventListener('pointerdown', ceDown); cv.addEventListener('pointermove', ceMove); cv.addEventListener('pointerup', ceUp); cv.addEventListener('pointercancel', ceUp);
     new ResizeObserver(() => { if (CE.on) ceDraw(); }).observe($('ceWrap'));
   }
-  $('ceSnap').value = String(CE.snap); $('ceDoors').checked = CE.doors; CE.door = ''; dlg.classList.add('on'); ceRender();
+  $('ceSnap').value = String(CE.snap); $('ceDoors').checked = CE.doors; CE.door = ''; CE.draw = false; CE.hsel = -1; dlg.classList.add('on'); ceRender();
+}
+// ---- 手繪門片：cab.hfr = [{ x0, x1, a, b, k: door|drawer, op, mat, hd, col }]（x 由櫃外左緣起算 mm；a/b 與 colFronts 同座標：櫃內底板上緣為 0）
+function hfrFromAuto(S) {
+  const cab = S.cab, G = cabGeo(S), out = [];
+  cabCols(S).forEach((col, i) => { const ft = cab.det?.[i]?.front || cab.front;
+    colFronts(colItemsOf(cab, i, G), G).forEach((fr, j) => { if (fr.k === 'open') return; const ov = { ...(cab.doors?.[i + ':' + j] || {}) };
+      if (fr.k === 'door') { if (ft === 'open' && !ov.op) return; if (ov.op === 'none') return; if (!ov.mat && ft === 'glass') ov.mat = 'glass'; if (!ov.op) ov.op = col.w > 650 ? 'pair' : (i % 2 === 0 ? 'L' : 'R'); }
+      out.push({ x0: Math.round(col.x0), x1: Math.round(col.x0 + col.w), a: Math.round(fr.a), b: Math.round(fr.b), k: fr.k, ...ov }); }); });
+  return out;
+}
+function hSnap(S, G, X, Y) {   // 回傳櫃座標（x：0～w，y：-th～ih+th）；吸附櫃緣、隔板、層板中線、既有門片邊
+  const CL = cabCols(S), cab = S.cab, yb = G.elev + G.kick + G.th, tol = 14 / CE.V.s, xs = [0, S.w], ys = [-G.th, G.ih + G.th];
+  CL.forEach((c, i) => { xs.push(c.x0, c.x0 + c.w); for (const it of colItemsOf(cab, i, G)) { if (it.k === 'shelf' && it.y > 0) ys.push(it.y + G.th / 2); else if (it.h && it.k !== 'shelf') ys.push(it.y, it.y + it.h); } });
+  for (const r of cab.hfr || []) { xs.push(r.x0, r.x1); ys.push(r.a, r.b); }
+  const pick = (v, arr) => { let b = null, bd = tol; for (const q of arr) { const d = Math.abs(q - v); if (d < bd) { bd = d; b = q; } } return b ?? Math.round(v / CE.snap) * CE.snap; };
+  return { x: clamp(pick(X, xs), 0, S.w), y: clamp(pick(Y - yb, ys), -G.th, G.ih + G.th) };
+}
+function hRect(S, G, d) { const p = hSnap(S, G, d.X0, d.Y0), q = hSnap(S, G, d.X1, d.Y1); return { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), a: Math.min(p.y, q.y), b: Math.max(p.y, q.y) }; }
+function hAt(S, G, X, Y) { const yb = G.elev + G.kick + G.th; return (S.cab.hfr || []).findIndex(r => X >= r.x0 && X <= r.x1 && Y >= yb + r.a && Y <= yb + r.b); }
+function ceSetDraw(on) {
+  const S = ceSeg(); CE.draw = on; CE.hsel = -1;
+  if (on) { CE.doors = true; $('ceDoors').checked = true; if (!S.cab.hfr) { checkpoint(); S.cab.hfr = hfrFromAuto(S); if (S.cab.front === 'slide') S.cab.front = 'hinged'; changed(); } }
+  ceRender();
+}
+function ceHandPanel(P, S, G) {
+  const cab = S.cab, hf = cab.hfr || [], act = (fn, keep) => () => { checkpoint(); fn(); if (!keep) CE.hsel = -1; changed(); ceRender(); };
+  P.append(el('h3', { textContent: '✏️ 手繪門片' }),
+    el('p', { className: 'hint', textContent: '在左側立面圖上「拖曳」畫出矩形即建立一片門（可跨多格）；邊緣會吸附櫃緣、隔板、層板中線與其他門片，否則依「移動格距」對齊。與新矩形重疊的舊門片會被切開、只保留沒重疊的部分（新畫的優先）；點一下門片可選取。沒有門片的地方即為開放格。' }),
+    row('新畫的是', selIn(CE.hk, [['door', '門片'], ['drawer', '抽屜面板']], v => { CE.hk = v; })),
+    el('div', { className: 'grp', style: 'margin:4px 0;flex-wrap:wrap' }, [
+      el('button', { className: 'btn', textContent: '從自動門片重新產生', onclick: act(() => { cab.hfr = hfrFromAuto({ ...S, cab: { ...cab, hfr: undefined } }); }) }),
+      el('button', { className: 'btn', textContent: '全部清除（全開放）', onclick: act(() => { cab.hfr = []; }) }),
+      el('button', { className: 'btn', textContent: '改回自動門片', onclick: act(() => { delete cab.hfr; CE.draw = false; }) })]),
+    el('h3', { textContent: `門片清單（${hf.length} 片）` }));
+  hf.forEach((r, n) => {
+    const up = fn => ceUp2(v => { fn(v); for (const k of ['op', 'mat', 'hd', 'col']) if (r[k] === '' || r[k] == null) delete r[k]; });
+    const nb = (v, fn, lo, hi) => { const q = numIn(Math.round(v), up(x => fn(clamp(Math.round(x), lo, hi))), { min: lo, max: hi, step: 1 }); q.style.width = '58px'; return q; };
+    const box = el('div', { className: 'it' + (CE.hsel === n ? ' on' : '') }, [
+      el('b', { textContent: `#${n + 1}`, style: 'min-width:30px;font-size:12px;cursor:pointer', onclick: () => { CE.hsel = n; ceRender(); } }),
+      selIn(r.k, [['door', '門'], ['drawer', '抽屜面']], up(v => r.k = v)),
+      el('span', { className: 'hint', style: 'margin:0', textContent: `${Math.round(r.x1 - r.x0)} × ${Math.round(r.b - r.a)}` }),
+      el('button', { className: 'btn', textContent: '✕', title: '刪除這片', style: 'padding:1px 6px;margin-left:auto', onclick: act(() => hf.splice(n, 1)) })]);
+    if (r.k === 'door') box.append(selIn(r.op || '', DOOR_OPS.filter(o => o[0] !== 'none'), up(v => r.op = v)), selIn(r.mat || '', DOOR_MATS, up(v => r.mat = v)));
+    box.append(selIn(r.hd || '', [['', '把手：跟隨整體'], ...CAB_HANDLES], up(v => r.hd = v)), colorIn(r.col || cab.dc || tint(CE.f.color, .2), up(v => r.col = v)));
+    box.append(el('div', { style: 'display:flex;gap:3px;align-items:center;flex-wrap:wrap;width:100%;font-size:11px' }, [
+      document.createTextNode('左'), nb(r.x0, v => r.x0 = Math.min(v, r.x1 - 40), 0, S.w), document.createTextNode('右'), nb(r.x1, v => r.x1 = Math.max(v, r.x0 + 40), 0, S.w),
+      document.createTextNode('下'), nb(r.a, v => r.a = Math.min(v, r.b - 40), -G.th, G.ih + G.th), document.createTextNode('上'), nb(r.b, v => r.b = Math.max(v, r.a + 40), -G.th, G.ih + G.th)]));
+    P.append(box);
+  });
+  P.append(el('p', { className: 'hint', textContent: '座標：左右由櫃體外側左緣起算；上下以櫃內底板上緣為 0（可到 −板厚 ～ 淨高＋板厚，即蓋住上下板）。' }));
 }
 function ceRender() {
   if (!CE.on) return; const S = ceSeg(), cab = S.cab, f = CE.f;
@@ -1751,11 +1802,13 @@ function ceRender() {
   if (CE.tab !== 'all' && CE.tab >= cab.cols.length) CE.tab = 'all';
   tb.append(el('button', { className: 'btn' + (CE.tab === 'all' ? ' on' : ''), textContent: '⚙ 整體', onclick: () => { CE.tab = 'all'; CE.sel = -1; ceRender(); } }));
   cab.cols.forEach((t, i) => tb.append(el('button', { className: 'btn' + (CE.tab === i ? ' on' : ''), textContent: `第 ${i + 1} 格・${CAB_SHORT[colSym(cab, i)] || ''}・${Math.round(CL[i].w)}${cab.det?.[i] ? ' ✎' : ''}`, onclick: () => { CE.tab = i; CE.sel = -1; ceRender(); } })));
+  $('ceDraw')?.classList.toggle('on', !!CE.draw);
   cePanel(S); ceDraw();
 }
 const ceUp2 = fn => v => { fn(v); queueMicrotask(ceRender); };
 function cePanel(S) {
   const P = $('cePanel'), cab = S.cab, G = cabGeo(S), CL = cabCols(S), f = CE.f; P.innerHTML = '';
+  if (CE.draw) return ceHandPanel(P, S, G);
   if (CE.tab === 'all') {
     P.append(el('h3', { textContent: '整體設定' }),
       row('尺寸', el('span', { textContent: `${Math.round(S.w)} × ${Math.round(S.d)} × ${S.h} mm` })),
@@ -1791,11 +1844,12 @@ function cePanel(S) {
   const nShelf = its.filter(it => it.k === 'shelf' && it.y > 0).length, nSplit = its.filter(it => it.k === 'shelf' && it.y > 0 && it.split).length;
   const clrCol = () => { if (cab.doors) for (const k of Object.keys(cab.doors)) if (k.startsWith(i + ':')) delete cab.doors[k]; };
   const setSplit = v => { checkpoint(); const x = ceDet(S, i); x.items.forEach(it => { if (it.k === 'shelf' && it.y > 0) { if (v) it.split = true; else delete it.split; } }); clrCol(); CE.door = ''; changed(); ceRender(); };
-  if (nShelf) P.append(el('div', { className: 'grp', style: 'margin:0 0 6px' }, [
+  if (cab.hfr) P.append(el('p', { className: 'hint', textContent: '此櫃使用手繪門片，請按上方「✏️ 手繪門片」編輯（或在手繪面板中「改回自動門片」）。' }));
+  if (nShelf && !cab.hfr) P.append(el('div', { className: 'grp', style: 'margin:0 0 6px' }, [
     el('button', { className: 'btn' + (nSplit === nShelf ? ' on' : ''), textContent: '每層板各一片門', onclick: () => setSplit(true) }),
     el('button', { className: 'btn' + (!nSplit ? ' on' : ''), textContent: '合併為整片門', onclick: () => setSplit(false) })]),
     el('p', { className: 'hint', textContent: '也可在下方「元件」逐一勾選層板的「此處分門」。分門後每片門可各自設定開法（含「無門（開放）」）、材質、把手與顏色；改變分門會清除此格的門片個別設定。' }));
-  colFronts(its, G).map((fr, j) => [fr, j]).reverse().forEach(([fr, j]) => {
+  (cab.hfr ? [] : colFronts(its, G)).map((fr, j) => [fr, j]).reverse().forEach(([fr, j]) => {
     const key = i + ':' + j, ov = cab.doors?.[key] || {}, setO = fn => ceUp2(v => { cab.doors = cab.doors || {}; const o = { ...(cab.doors[key] || {}) }; fn(o, v); for (const k of Object.keys(o)) if (o[k] === '' || o[k] == null) delete o[k]; if (Object.keys(o).length) cab.doors[key] = o; else delete cab.doors[key]; });
     const nm = fr.k === 'door' ? '門' : fr.k === 'drawer' ? '抽屜面' : '開口', box = el('div', { className: 'it' + (CE.door === key ? ' on' : '') }, [el('b', { textContent: `${nm} ${j + 1}`, style: 'min-width:60px;font-size:12px;cursor:pointer', onclick: () => { CE.door = key; ceRender(); } }), el('span', { className: 'hint', style: 'margin:0', textContent: `${Math.round(Math.max(0, fr.a))}–${Math.round(fr.b)}` })]);
     if (fr.k === 'door') box.append(selIn(ov.op || '', DOOR_OPS, setO((o, v) => o.op = v)), selIn(ov.mat || '', DOOR_MATS, setO((o, v) => o.mat = v)));
@@ -1869,7 +1923,7 @@ function ceDraw() {
       if (selC) { const tx = `${CAB_ITEMS[it.k].replace(/（.*）/, '')} ${Math.round(it.y)}`, tw = c.measureText(tx).width + 6, lx = ceX(xa) + 3, ly = ceY(y + (it.k === 'shelf' || it.k === 'rod' || it.k === 'prod' || it.k === 'shoe' ? 0 : hh)) + 8; c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(lx, ly - 7, tw, 14); c.fillStyle = hot ? '#b45309' : '#334155'; c.textAlign = 'left'; c.fillText(tx, lx + 3, ly); c.textAlign = 'center'; }
     });
     if (selC) { c.strokeStyle = '#2563eb'; c.lineWidth = 2; c.beginPath(); R(col.x0, yb, col.x0 + col.w, yb + G.ih); c.stroke(); }
-    if (CE.doors) { c.save(); const ft = cab.det?.[i]?.front || cab.front;
+    if (CE.doors && !cab.hfr) { c.save(); const ft = cab.det?.[i]?.front || cab.front;
       colFronts(its, G).forEach((fr, j) => { const key = i + ':' + j, ov = cab.doors?.[key] || {}, op = fr.k === 'door' ? (cab.front === 'slide' ? 'slide' : ov.op || (ft === 'open' ? 'none' : 'auto')) : fr.k, a = yb + fr.a + 2, b = yb + fr.b - 2, x0 = col.x0 + 3, x1 = col.x0 + col.w - 3, m = (x0 + x1) / 2, hot = CE.door === key;
         if (fr.k === 'open' || op === 'none') { if (hot) { c.strokeStyle = '#f59e0b'; c.lineWidth = 2.5; c.setLineDash([2, 3]); c.beginPath(); R(x0, a, x1, b); c.stroke(); } return; }
         const mt = ov.mat || (ft === 'glass' ? 'glass' : 'solid');
@@ -1887,13 +1941,35 @@ function ceDraw() {
         if (fr.k === 'drawer') { c.setLineDash([]); c.beginPath(); c.moveTo(ceX(m - 60), ceY(b - Math.min(60, (b - a) * .3))); c.lineTo(ceX(m + 60), ceY(b - Math.min(60, (b - a) * .3))); c.stroke(); }
       }); c.restore(); }
   });
+  if (cab.hfr && CE.doors) { c.save();
+    cab.hfr.forEach((r, n) => {
+      const a = yb + r.a + 2, b = yb + r.b - 2, x0 = r.x0 + 3, x1 = r.x1 - 3, m = (x0 + x1) / 2, hot = CE.draw && CE.hsel === n, op = r.k === 'door' ? (r.op || 'auto') : 'drawer', mt = r.mat || 'solid';
+      if (r.k === 'door' && mt !== 'solid' && mt !== 'groove') { c.fillStyle = mt === 'frosted' ? 'rgba(226,232,240,.55)' : 'rgba(147,197,253,.3)'; c.beginPath(); R(x0, a, x1, b); c.fill(); }
+      c.globalAlpha = r.col ? .4 : .18; c.fillStyle = r.col || (CE.draw ? '#93c5fd' : 'transparent'); c.beginPath(); R(x0, a, x1, b); c.fill(); c.globalAlpha = 1;
+      c.setLineDash(r.k === 'drawer' ? [] : [6, 4]); c.strokeStyle = hot ? '#f59e0b' : 'rgba(37,99,235,.85)'; c.lineWidth = hot ? 2.5 : 1.3; c.beginPath(); R(x0, a, x1, b); c.stroke();
+      if (r.k === 'door') { c.setLineDash([4, 3]); c.lineWidth = hot ? 1.8 : 1; c.beginPath();
+        const V2 = (hx, ox) => { c.moveTo(ceX(ox), ceY(b)); c.lineTo(ceX(hx), ceY((a + b) / 2)); c.lineTo(ceX(ox), ceY(a)); }, two = op === 'pair' || (op === 'auto' && r.x1 - r.x0 > 650);
+        if (op === 'up') { c.moveTo(ceX(x0), ceY(a)); c.lineTo(ceX(m), ceY(b)); c.lineTo(ceX(x1), ceY(a)); }
+        else if (op === 'down') { c.moveTo(ceX(x0), ceY(b)); c.lineTo(ceX(m), ceY(a)); c.lineTo(ceX(x1), ceY(b)); }
+        else if (two) { V2(x0, m); V2(x1, m); c.moveTo(ceX(m), ceY(a)); c.lineTo(ceX(m), ceY(b)); }
+        else { const left = op === 'L' ? true : op === 'R' ? false : n % 2 === 0; V2(left ? x0 : x1, left ? x1 : x0); }
+        c.stroke(); }
+      else { c.setLineDash([]); c.beginPath(); c.moveTo(ceX(m - 60), ceY(b - Math.min(60, (b - a) * .3))); c.lineTo(ceX(m + 60), ceY(b - Math.min(60, (b - a) * .3))); c.stroke(); }
+      if (CE.draw) { c.setLineDash([]); c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = hot ? '#b45309' : '#1e3a8a'; c.fillText('#' + (n + 1), ceX(m), ceY((a + b) / 2)); }
+    });
+    if (CE.drag?.k === 'hand' && CE.drag.moved) { const q = hRect(S, G, CE.drag); c.setLineDash([6, 3]); c.strokeStyle = '#f59e0b'; c.lineWidth = 2; c.fillStyle = 'rgba(245,158,11,.15)'; c.beginPath(); R(q.x0, yb + q.a, q.x1, yb + q.b); c.fill(); c.stroke();
+      c.setLineDash([]); c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#b45309'; c.fillText(`${Math.round(q.x1 - q.x0)} × ${Math.round(q.b - q.a)}`, ceX((q.x0 + q.x1) / 2), ceY(yb + (q.a + q.b) / 2)); }
+    c.restore(); }
+  if (CE.draw) { c.save(); c.fillStyle = '#b45309'; c.textAlign = 'right'; c.font = 'bold 12px sans-serif'; c.fillText('✏️ 手繪模式：拖曳畫出門片，點一下選取', V.W - 12, 14); c.restore(); }
   c.fillStyle = '#475569'; c.textAlign = 'left'; c.fillText(`總寬 ${Math.round(S.w)}・高 ${S.h}・深 ${Math.round(S.d)} mm`, 12, 14);
 }
 function ceHit(px, py) {
   const { S, G } = ceView(), X = (px - CE.V.tx) / CE.V.s, Y = (CE.V.ty - py) / CE.V.s, CL = cabCols(S), yb = G.elev + G.kick + G.th, tol = 8 / CE.V.s;
+  if (CE.draw) return { k: 'hand', X, Y, S, G };
+  if (S.cab.hfr && CE.doors) { const n = hAt(S, G, X, Y); if (n >= 0) return { k: 'hdoor', n, S, G }; }
   for (let i = 1; i < CL.length; i++) if (Math.abs(X - CL[i].x0) < tol && Y > yb && Y < yb + G.ih) return { k: 'div', i, S, G };
   const i = CL.findIndex(c => X >= c.x0 && X <= c.x0 + c.w); if (i < 0 || Y < G.elev || Y > G.elev + S.h) return null;
-  if (CE.doors) { const fs = colFronts(colItemsOf(S.cab, i, G), G), j = fs.findIndex(fr => Y >= yb + fr.a && Y <= yb + fr.b); if (j >= 0) return { k: 'door', i, j, S, G }; }
+  if (CE.doors && !S.cab.hfr) { const fs = colFronts(colItemsOf(S.cab, i, G), G), j = fs.findIndex(fr => Y >= yb + fr.a && Y <= yb + fr.b); if (j >= 0) return { k: 'door', i, j, S, G }; }
   const its = colItemsOf(S.cab, i, G); let best = -1, bd = 1e9;
   its.forEach((it, j) => { const y = yb + it.y, hh = it.h || 0, inBox = hh && Y >= y && Y <= y + hh, d = inBox ? 0 : Math.abs(Y - y); if (d < Math.max(tol, 1) && d < bd) { bd = d; best = j; } });
   return { k: 'col', i, j: best, S, G, Y, yb };
@@ -1902,18 +1978,33 @@ function ceDown(e) {
   const r = $('ceCv').getBoundingClientRect(), h = ceHit(e.clientX - r.left, e.clientY - r.top); if (!h) return;
   if (h.k === 'div') { checkpoint(); ceFixW(h.S); CE.drag = { k: 'div', i: h.i, x0: e.clientX, w0: [...h.S.cab.cw] }; $('ceCv').setPointerCapture(e.pointerId); return; }
   if (h.k === 'door') { CE.tab = h.i; CE.sel = -1; CE.door = h.i + ':' + h.j; ceRender(); return; }
+  if (h.k === 'hdoor') { CE.draw = true; CE.hsel = h.n; ceRender(); return; }
+  if (h.k === 'hand') { CE.drag = { k: 'hand', X0: h.X, Y0: h.Y, X1: h.X, Y1: h.Y, px: e.clientX, py: e.clientY }; $('ceCv').setPointerCapture(e.pointerId); return; }
   const tabChanged = CE.tab !== h.i; CE.tab = h.i; CE.sel = h.j;
   if (h.j >= 0) { checkpoint(); const d = ceDet(h.S, h.i); CE.drag = { k: 'it', i: h.i, j: h.j, y0: d.items[h.j].y, py: e.clientY }; $('ceCv').setPointerCapture(e.pointerId); }
   ceRender();
 }
 function ceMove(e) {
-  const r = $('ceCv').getBoundingClientRect(); if (!CE.drag) { const h = ceHit(e.clientX - r.left, e.clientY - r.top); $('ceCv').style.cursor = h?.k === 'div' ? 'col-resize' : h?.k === 'door' ? 'pointer' : h?.j >= 0 ? 'ns-resize' : h ? 'pointer' : 'default'; return; }
+  const r = $('ceCv').getBoundingClientRect(); if (!CE.drag) { const h = ceHit(e.clientX - r.left, e.clientY - r.top); $('ceCv').style.cursor = h?.k === 'hand' ? 'crosshair' : h?.k === 'hdoor' ? 'pointer' : h?.k === 'div' ? 'col-resize' : h?.k === 'door' ? 'pointer' : h?.j >= 0 ? 'ns-resize' : h ? 'pointer' : 'default'; return; }
   const S = ceSeg(), G = cabGeo(S), sn = v => Math.round(v / CE.snap) * CE.snap;
+  if (CE.drag.k === 'hand') { CE.drag.X1 = (e.clientX - r.left - CE.V.tx) / CE.V.s; CE.drag.Y1 = (CE.V.ty - (e.clientY - r.top)) / CE.V.s; if (Math.hypot(e.clientX - CE.drag.px, e.clientY - CE.drag.py) > 6) CE.drag.moved = true; ceDraw(); return; }
   if (CE.drag.k === 'div') { const i = CE.drag.i, dx = (e.clientX - CE.drag.x0) / CE.V.s, a = CE.drag.w0[i - 1], b = CE.drag.w0[i], na = clamp(sn(a + dx), 150, a + b - 150); S.cab.cw = [...CE.drag.w0]; S.cab.cw[i - 1] = na; S.cab.cw[i] = a + b - na; }
   else { const it = S.cab.det[CE.drag.i].items[CE.drag.j], hh = it.h || 0; it.y = clamp(sn(CE.drag.y0 + (CE.drag.py - e.clientY) / CE.V.s), 0, Math.max(0, G.ih - hh)); }
   CE.drag.moved = true; ceDraw();
 }
-function ceUp() { if (CE.drag) { const m = CE.drag.moved; CE.drag = null; if (m) { changed(); ceRender(); } } }
+function ceUp() {
+  if (CE.drag?.k === 'hand') { const d = CE.drag, S = ceSeg(), G = cabGeo(S); CE.drag = null;
+    if (!d.moved) { CE.hsel = hAt(S, G, d.X0, d.Y0); ceRender(); return; }
+    const q = hRect(S, G, d); if (q.x1 - q.x0 < 60 || q.b - q.a < 60) { ceDraw(); return; }
+    checkpoint(); const hf = S.cab.hfr = S.cab.hfr || [], ov = (r) => Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0) > 5 && Math.min(r.b, q.b) - Math.max(r.a, q.a) > 5;
+    const out = [];   // 與新門片重疊的舊門片：扣掉重疊部分，保留上、下、左、右剩餘的矩形
+    for (const r of hf) { if (!ov(r)) { out.push(r); continue; } const ma = Math.max(r.a, q.a), mb = Math.min(r.b, q.b), pc = [];
+      if (r.b - q.b >= 60) pc.push({ ...r, a: Math.max(r.a, q.b) }); if (q.a - r.a >= 60) pc.push({ ...r, b: Math.min(r.b, q.a) });
+      if (q.x0 - r.x0 >= 60) pc.push({ ...r, a: ma, b: mb, x1: q.x0 }); if (r.x1 - q.x1 >= 60) pc.push({ ...r, a: ma, b: mb, x0: q.x1 });
+      for (const p of pc) if (p.b - p.a >= 60 && p.x1 - p.x0 >= 60) { if (p.op === 'pair' && p.x1 - p.x0 <= 650) p.op = 'auto'; out.push(p); } }
+    hf.splice(0, hf.length, ...out);
+    const nr = { ...q, k: CE.hk }; if (CE.hk === 'door') nr.op = q.x1 - q.x0 > 650 ? 'pair' : 'auto'; hf.push(nr); CE.hsel = hf.length - 1; changed(); ceRender(); return; }
+  if (CE.drag) { const m = CE.drag.moved; CE.drag = null; if (m) { changed(); ceRender(); } } }
 function lcProps(f) {
   const o = lcOf(f), dp = lcDep(f), out = [el('h3', { textContent: 'L型系統組合櫃', style: 'margin-top:12px' })];
   const rename = () => { f.name = f.name.replace(/（轉角在[左右]）/, `（轉角在${o.side === 'L' ? '左' : '右'}）`); };
@@ -2444,7 +2535,7 @@ function draw() {
       else { ctx.fillStyle = '#7c2d12'; ctx.font = `bold ${Math.round(R * 1.2)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText({ floor: '落', desk: '檯', bedside: '壁' }[p.kind] || '', q.x, q.y + .5); }
     }
     const ob = C.dlPos?.length ? lightObstacles(r) : null, la = ob && lightArea(r);
-    for (const p of (layOn('light') && stgVis(stgOf(C, 'dl')) ? dlPoints(r) : [])) { const q = w2s(p), bad = ob && !lightFree(p, la, ob, la === r.pts ? 0 : 150); ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fillStyle = bad ? '#fecaca' : '#fef3c7'; ctx.fill(); ctx.strokeStyle = bad ? '#dc2626' : '#b45309'; ctx.lineWidth = bad ? 2 : 1.2; ctx.stroke();
+    for (const p of (layOn('light') && stgVis(stgOf(C, 'dl')) ? dlPoints(r) : [])) { const q = w2s(p), bad = ob && !lightFree(p, la, ob, la === r.pts ? 0 : 150); ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fillStyle = bad ? '#fecaca' : CCT_2D[cctOf(C, 'dl', null, r)] || '#fef3c7'; ctx.fill(); ctx.strokeStyle = bad ? '#dc2626' : '#b45309'; ctx.lineWidth = bad ? 2 : 1.2; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(q.x - rr * .7, q.y - rr * .7); ctx.lineTo(q.x + rr * .7, q.y + rr * .7); ctx.moveTo(q.x + rr * .7, q.y - rr * .7); ctx.lineTo(q.x - rr * .7, q.y + rr * .7); ctx.stroke(); }
     (layOn('chk') ? C.chk || [] : []).forEach((k, i) => { const q = w2s(k), lx = Math.round(luxAt(LS, k.x, k.y, k.h)), okc = lx >= k.tgt ? '#15803d' : lx >= k.tgt * .7 ? '#b45309' : '#dc2626', R2 = Math.max(5, rr * 1.2);
       ctx.beginPath(); ctx.arc(q.x, q.y, R2, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill(); ctx.strokeStyle = okc; ctx.lineWidth = 2; ctx.stroke();
@@ -3147,6 +3238,8 @@ const presetOf = e => (LIGHT_PRESETS[e.t] || []).find(q => q[0] === e.m);
 const coveOn = (C, i) => !(C.coveOff || []).includes(i);
 const coveLenOf = (C, cv) => cv.reduce((s, p, i) => s + (coveOn(C, i) ? Math.hypot(cv[(i + 1) % cv.length].x - p.x, cv[(i + 1) % cv.length].y - p.y) : 0), 0);
 const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const DL_DEF = 'dm736', DL_DEF_CCT = '4000';   // 預設崁燈：舞光 馬洛弧面防眩崁燈 12W 36°（開孔 7.5 cm）・4000K 自然光
+const dlHole = C => +((DL_TYPES[DL_TYPES[C.dlT] ? C.dlT : DL_DEF].name.match(/開孔 ([\d.]+) ?cm/) || [])[1] || 9.5);   // 開孔 cm
 const DL_BEAM = { s75s: 36, dm515: 15, dm536: 36, dm715: 15, dm736: 36, dm915: 15, dm936: 36 };
 // 工作面種類：比對家具 kind／名稱 → 名稱、建議照度（CNS 12112 住宅照度參考）
 const CHK_KINDS = [[/counter|檯面|流理|廚具/, '廚房檯面', 500], [/中島|island/i, '中島檯面', 500], [/desk|書桌/, '書桌桌面', 500], [/^table$|餐桌/, '餐桌桌面', 300], [/basin|洗手|vanity/i, '洗手台', 300], [/coffee|茶几/, '茶几', 150], [/nightstand|床頭/, '床頭櫃', 150]];
@@ -3225,7 +3318,7 @@ function luxSources(r) {
   const inner = (C.st === 'cove' || C.st === 'tray') ? insetPoly(r.pts, C.cw) : null, ly = inner ? C.h + C.cd : C.h;
   const src = [], add = (x, y, z, lm, m) => src.push({ x, y, z, m, I: lm * mf * (m + 1) / (2 * Math.PI) });
   let dirLm = 0, indOnly = 0;
-  if (C.dl && !NC && on(stgOf(C, 'dl'))) { const lm = dlLmOf(C), m = mExp(DL_BEAM[C.dlT] || 110); for (const q of dlPoints(r)) { add(q.x, q.y, ly - 30, lm, m); dirLm += lm; } }
+  if (C.dl && !NC && on(stgOf(C, 'dl'))) { const lm = dlLmOf(C), m = mExp(DL_BEAM[DL_TYPES[C.dlT] ? C.dlT : DL_DEF] || 110); for (const q of dlPoints(r)) { add(q.x, q.y, ly - 30, lm, m); dirLm += lm; } }
   for (const e of C.extra || []) {
     const sg = stgOf(C, 'x', e); if (!on(sg) || (NC && (STAGE_DEF[e.t] || 2) !== 1)) continue;
     const T0 = EXTRA_TYPES[e.t] || EXTRA_TYPES.ceil, lm = e.lm || T0.lm, P = extraPlaces(r, e);
@@ -3263,6 +3356,7 @@ const COVE_LMS = [[400, '400 lm/m（氣氛）'], [800, '800 lm/m（標準）'], 
 const CCTS = [['2700', '2700K 燈泡色'], ['3000', '3000K 暖白'], ['3500', '3500K 溫白'], ['4000', '4000K 自然光'], ['5000', '5000K 晝白'], ['5700', '5700K 晝白'], ['6500', '6500K 晝光']];
 const CCT_COL = { 2700: '#ffc884', 3000: '#ffd49a', 3500: '#ffe2b8', 4000: '#fff0d6', 5000: '#fff6ea', 5700: '#eef4ff', 6500: '#e6efff' };
 // 3D 光源顏色（黑體輻射近似）
+const CCT_2D = { 2700: '#ffb057', 3000: '#ffc477', 3500: '#ffd79c', 4000: '#fff3cf', 5000: '#f6f8ff', 5700: '#e4edff', 6500: '#d3e2ff' };
 const CCT_LIGHT = { 2700: '#ffa957', 3000: '#ffb46b', 3500: '#ffc489', 4000: '#ffd1a3', 5000: '#ffe4ce', 5700: '#ffeee3', 6500: '#fff9fd' };
 // 兩段式開關：每組燈具歸屬第一段或第二段
 const STAGE_DEF = { cove: 1, dl: 2, ceil: 2, pendant: 2, track: 2, floor: 1, desk: 1, bedside: 1, undercab: 1 };
@@ -3282,7 +3376,7 @@ function setNsw(c, n) {   // 切換段數時重新分配：3 段＝間接/局部
   else if (n === 2) { delete c.sgCove; delete c.sgDl; if (c.extra) c.extra = c.extra.map(e => { const y = { ...e }; delete y.sg; return y; }); }
 }
 const stageOn = sg => { const m = SET.lscene || 'day'; return m === 'all' || m === 's' + sg; };
-const cctOf = (C, k, e, r) => String((e && e.cct) || (k === 'cove' && C.cctCove) || C.cct || (r ? roomType(r).cct : '3000'));
+const cctOf = (C, k, e, r) => String((e && e.cct) || (k === 'cove' && C.cctCove) || (k === 'dl' && (C.cctDl || DL_DEF_CCT)) || C.cct || (r ? roomType(r).cct : '3000'));
 const autoCctFor = T0 => SET.autoCct && SET.autoCct !== 'room' ? SET.autoCct : T0.cct;
 // 依房間名稱判斷用途：目標平均照度（lx，參考 CNS 12112 住宅照度建議）、色溫、是否適合間接照明
 const ROOM_LIGHT = [
@@ -3381,13 +3475,13 @@ function setDlCount(r, n) {
   const c = r.ceil; c.dlN = n;
   if (c.dlPos?.length) { const keep = c.dlPos.slice(0, n); if (n > keep.length) for (const q of dlGrid(lightArea(r), n, r)) { if (keep.length >= n) break; if (keep.every(k => Math.hypot(k.x - q.x, k.y - q.y) >= 550)) keep.push({ ...q }); } c.dlPos = keep; }
 }
-const dlLmOf = C => C.dlLm || (DL_TYPES[C.dlT] || DL_TYPES.s95).lm;
-const dlWOf = C => C.dlLm ? Math.round(C.dlLm / 95) : (DL_TYPES[C.dlT] || DL_TYPES.s95).w;
+const dlLmOf = C => C.dlLm || (DL_TYPES[C.dlT] || DL_TYPES[DL_DEF]).lm;
+const dlWOf = C => C.dlLm ? Math.round(C.dlLm / 95) : (DL_TYPES[C.dlT] || DL_TYPES[DL_DEF]).w;
 function lightCalc(r) {
   const C = ceilOf(r), T0 = roomType(r), A = Math.abs(polyArea(r.pts)) / 1e6, P = perimOf(r.pts) / 1000, H = C.h / 1000;
   const Hm = Math.max(.6, H - .8), RI = 2 * A / (Hm * P || 1), cu = cuOf(RI), mf = .8;
   const cv = C.st === 'cove' ? insetPoly(r.pts, C.cw) : null, coveLen = cv ? coveLenOf(C, cv) / 1000 : 0, coveLmM = C.coveLm || 800, coveLm = coveLen * coveLmM;
-  const dl = dlPoints(r), dt = DL_TYPES[C.dlT] || DL_TYPES.s95, dlEach = dlLmOf(C), dlLm = dl.length * dlEach;
+  const dl = dlPoints(r), dt = DL_TYPES[C.dlT] || DL_TYPES[DL_DEF], dlEach = dlLmOf(C), dlLm = dl.length * dlEach;
   const ex = (C.extra || []).map(e => { const t = EXTRA_TYPES[e.t] || EXTRA_TYPES.ceil, lm = (e.lm || t.lm) * (e.n || 0); return { ...e, T: t, total: lm, eff: lm * stgF(STAGE_DEF[e.t] || 2, cu) * t.k, watts: (presetOf(e) ? presetOf(e)[3] : (e.lm || t.lm) / (t.lm / t.w)) * (e.n || 0) }; });
   const exLm = ex.reduce((s, e) => s + e.total, 0), exEff = ex.reduce((s, e) => s + e.eff, 0);
   const dlEff = dlLm * cu, coveEff = coveLm * .45;
@@ -3434,7 +3528,7 @@ function autoLight(r) {
   r.ceil = c;
   const base = lightCalc(r), H = C0.h / 1000, need = Math.max(0, (base.target - base.lux) * A / (base.cu * .8));
   const pts = lightArea(r), Al = Math.abs(polyArea(pts)) / 1e6, smax = wantCove ? 2.2 : Math.min(1.8, Math.max(1.0, (H - .8) * .9)), Nu = Math.max(1, Math.ceil(Al / (smax * smax)));
-  const allowed = H <= 2.8 ? ['s75', 's95', 's12'] : H <= 3.3 ? ['s95', 's12', 's15'] : ['s12', 's15'];
+  const allowed = H <= 3.3 ? [DL_DEF] : [DL_DEF, 'dm936'];   // 自動配置以預設崁燈為主；天花高於 3.3 m 時可改用 18W 36°
   const cand = allowed.map(k => { const n = Math.max(Nu, Math.ceil(need / DL_TYPES[k].lm)), act = dlGrid(pts, n, r).length; return { k, n: act, want: n, tot: act * DL_TYPES[k].lm }; }).filter(c => c.n > 0);
   if (cand.length) {
     const nMin = Math.min(...cand.map(c => c.n)), okC = cand.filter(c => c.tot <= need * 1.25 + 1 || c.n === nMin);
@@ -3476,7 +3570,7 @@ function lightRows() {
     const C = ceilOf(r); if (C.st === 'none' && !(C.extra || []).length) { out.push([r.name, '', (Math.abs(polyArea(r.pts)) / 1e6).toFixed(2), '', '無天花板', '', '', '', '', '', '', '', '', '', '', '', '', '略過']); continue; }
     const L = lightCalc(r); tl += L.totalLm; tw += L.watts; tn += L.dlN;
     out.push([r.name, L.T0.key, L.A.toFixed(2), C.h, (CEIL_STYLES.find(s => s[0] === C.st) || ['', ''])[1].replace(/（.*）/, ''), L.target, L.cct + 'K',
-      L.coveLen ? `${L.coveLen.toFixed(1)} m × ${L.coveLmM} lm/m` : '—', L.dlN ? `${L.dlN} 盞 × ${L.dlEach} lm` : '—',
+      L.coveLen ? `${L.coveLen.toFixed(1)} m × ${L.coveLmM} lm/m` : '—', L.dlN ? `${L.dlN} 盞 × ${L.dlEach} lm・${cctOf(C, 'dl', null, r)}K` : '—',
       L.ex.length ? L.ex.map(e => `${e.T.name.replace(/（.*）/, '')} ${e.n}${e.T.unit}×${e.lm || e.T.lm}lm`).join('；') : '—',
       Math.round(L.totalLm), Math.round(L.lux), Math.round(L.lux1), Math.round(L.lux2), nswOf(C) >= 3 ? Math.round(L.lux3) : '', L.lux >= L.target * .9 ? '足夠' : '不足', Math.round(L.watts), L.T0.note]);
   }
@@ -3518,10 +3612,11 @@ function ceilUI(r) {
     el('div', { className: 'grp', style: 'margin:0 0 6px;flex-wrap:wrap;gap:3px' }, iv.map((p, i) => { const q = iv[(i + 1) % iv.length], L = Math.hypot(q.x - p.x, q.y - p.y) / 1000, on = coveOn(C, i);
       return el('button', { className: 'btn' + (on ? ' on' : ''), textContent: `${CIRC[i] || i + 1} ${L.toFixed(1)}m${on ? '' : ' 關'}`, style: 'flex:0 0 auto;padding:3px 6px;font-size:11px', onclick: () => { checkpoint(); up(c => { const st = new Set(c.coveOff || []); st.has(i) ? st.delete(i) : st.add(i); c.coveOff = [...st]; if (!c.coveOff.length) delete c.coveOff; }); changed(); } }); }))); }
   if (!NC) out.push(chkIn(' 崁燈', C.dl, v => up(c => c.dl = v)));
-  if (C.dl && !NC) out.push(row('崁燈規格', selIn(C.dlT || 's95', Object.entries(DL_TYPES).map(([k, v]) => [k, `${v.name}・${v.lm} lm`]), v => up(c => { c.dlT = v; delete c.dlLm; }))),
+  if (C.dl && !NC) out.push(row('崁燈規格', selIn(DL_TYPES[C.dlT] ? C.dlT : DL_DEF, Object.entries(DL_TYPES).map(([k, v]) => [k, `${v.name}・${v.lm} lm`]), v => up(c => { c.dlT = v; delete c.dlLm; }))),
     row('每盞流明', numIn(dlLmOf(C), v => up(c => c.dlLm = v), { min: 50, max: 6000, step: 50 }), document.createTextNode('lm')),
+    row('崁燈色溫', selIn(cctOf(C, 'dl', null, r), CCTS, v => up(c => c.cctDl = v)), el('span', { title: '顯示色', style: `display:inline-block;width:22px;height:22px;border-radius:50%;margin-left:6px;border:2px solid #b45309;background:radial-gradient(circle, ${CCT_LIGHT[cctOf(C, 'dl', null, r)]} 0 35%, ${CCT_2D[cctOf(C, 'dl', null, r)]} 60%)` })),
     row('崁燈數量', numIn(dlPoints(r).length, v => up(() => setDlCount(r, Math.max(1, Math.round(v)))), { min: 1, max: 80, step: 1 }), document.createTextNode('盞')));
-  if (C.dl || C.st === 'cove' || NC) out.push(row('色溫（全室）', selIn(String(C.cct || roomType(r).cct), CCTS, v => up(c => { c.cct = v; c.lc = CCT_COL[v]; delete c.cctCove; if (c.extra) c.extra = c.extra.map(e => { const y = { ...e }; delete y.cct; return y; }); }))));
+  if (C.dl || C.st === 'cove' || NC) out.push(row('色溫（全室）', selIn(String(C.cct || roomType(r).cct), CCTS, v => up(c => { c.cct = v; c.lc = CCT_COL[v]; c.cctDl = v; delete c.cctCove; if (c.extra) c.extra = c.extra.map(e => { const y = { ...e }; delete y.cct; return y; }); }))));
   if (C.st === 'cove') out.push(row('間接照明', selIn(String(stgOf(C, 'cove')), stgOpts(C), v => up(c => c.sgCove = +v)), selIn(cctOf(C, 'cove', null, r), CCTS, v => up(c => { c.cctCove = v; c.lc = CCT_COL[v]; }))));
   if (C.dl && !NC) out.push(row('崁燈開關', selIn(String(stgOf(C, 'dl')), stgOpts(C), v => up(c => c.sgDl = +v))));
   out.push(row('目標照度', numIn(C.lux || roomType(r).lux, v => up(c => { c.lux = v; c.luxUser = true; }), { min: 20, max: 2000, step: 10 }), document.createTextNode('lx')));
@@ -6975,7 +7070,8 @@ function buildCab3D(f, g, { w, d, h, c, dk, B, add }) {
       const tr = add(new THREE.TorusGeometry(.07, .02, 8, 16, Math.PI), '', x - .01, yb + G.ih / 1000 - .36, px, mat('#e5e7eb')); tr.rotation.z = Math.PI; add(new THREE.CylinderGeometry(.02, .02, yb + G.ih / 1000 - .36 - y0 - .1, 12), '', x - .08, (yb + G.ih / 1000 - .36 + y0 + kick) / 2, zb + .03, mat('#e5e7eb')); }
     colFronts(its, G).forEach((fr, j) => fronts.push({ i, key: i + ':' + j, x0: -w / 2 + col.x0 / 1000, cw: ww, colMM: col.w, y0: yb + fr.a / 1000, y1: yb + fr.b / 1000, k: fr.k, ft: cab.det?.[i]?.front || cab.front }));
   });
-  // 門片與抽屜面板（cab.doors['格:序'] 可逐片設定：開法、材質、顏色、把手）
+  if (cab.hfr) { fronts.length = 0; cab.hfr.forEach((r, n) => fronts.push({ i: n, key: 'h' + n, ov: r, x0: -w / 2 + r.x0 / 1000, cw: (r.x1 - r.x0) / 1000, colMM: r.x1 - r.x0, y0: yb + r.a / 1000, y1: yb + r.b / 1000, k: r.k, ft: 'hinged' })); }
+  // 門片與抽屜面板（cab.doors['格:序'] 可逐片設定：開法、材質、顏色、把手；cab.hfr 為手繪門片）
   const handleY = (a, b) => y0 > 0 ? a + .05 : (b - a > 1.2 ? Math.min(a + (b - a) * .45, 1.05) : b - .14);
   const leafG = (lw, rh, mt, col, hk, hx, hy, horiz) => {
     const lg = new THREE.Group();
@@ -6989,7 +7085,7 @@ function buildCab3D(f, g, { w, d, h, c, dk, B, add }) {
     return lg;
   };
   for (const fr of fronts) {
-    const x0 = fr.x0, cw = fr.cw, x1 = x0 + cw, xc = (x0 + x1) / 2, rh = fr.y1 - fr.y0 - .004, ov = cab.doors?.[fr.key] || {}, hk = ov.hd || hd;
+    const x0 = fr.x0, cw = fr.cw, x1 = x0 + cw, xc = (x0 + x1) / 2, rh = fr.y1 - fr.y0 - .004, ov = fr.ov || cab.doors?.[fr.key] || {}, hk = ov.hd || hd;
     if (fr.k === 'drawer') {
       const pull = open && !slide ? d * .35 : 0, dcol = ov.col || dfc;
       B(cw - .004, rh, th, xc, fr.y0 + .002, fz + th / 2 + pull, dcol);
@@ -7191,8 +7287,9 @@ function rebuild3D() {
           const led = box(len, 14, 10, (p.x + q.x) / 2 - nx * 40, (p.y + q.y) / 2 - ny * 40, C.h + C.cd - 30, rot, stageOn(stgOf(C, 'cove')) ? emisMat(CCT_COL[cctOf(C, 'cove', null, r)] || C.lc, 2.5) : mat('#dcd8d0', { rough: .5 })); led.castShadow = led.receiveShadow = false; cg.add(led); } });
     } else if (ceilOK) plane(r.pts, y);
     if (C.dl && fixOK(STAGE_DEF.dl) && C.h <= cutMM) {
-      const dg = new THREE.CylinderGeometry(.045, .045, .012, 20), dm = stageOn(stgOf(C, 'dl')) ? emisMat(CCT_COL[cctOf(C, 'dl', null, r)] || '#fff3dc', 1.6) : mat('#efeee9', { rough: .35, metal: .3 });
-      for (const p of dlPoints(r)) { const d = new THREE.Mesh(dg, dm); d.position.set(p.x / 1000, ly - .005, p.y / 1000); cg.add(d); }
+      const hr = dlHole(C) / 200, on = stageOn(stgOf(C, 'dl')), rg = new THREE.CylinderGeometry(hr + .007, hr + .007, .006, 28), cg2 = new THREE.CylinderGeometry(hr * .9, hr * .9, .002, 28), lg = new THREE.CylinderGeometry(hr * .45, hr * .45, .002, 20);
+      const rm = mat('#f4f4f2', { rough: .4 }), cm2 = on ? emisMat(CCT_LIGHT[cctOf(C, 'dl', null, r)] || '#fff3dc', .45) : mat('#cfcfcb', { rough: .2, metal: .35 }), lm2 = on ? emisMat(CCT_LIGHT[cctOf(C, 'dl', null, r)] || '#fff3dc', 2.2) : mat('#efeee9', { rough: .35, metal: .3 });
+      for (const p of dlPoints(r)) { const x = p.x / 1000, z = p.y / 1000, a = new THREE.Mesh(rg, rm), b = new THREE.Mesh(cg2, cm2), l = new THREE.Mesh(lg, lm2); a.position.set(x, ly - .003, z); b.position.set(x, ly - .0065, z); l.position.set(x, ly - .0080, z); cg.add(a, b, l); }
     }
     { const em = emisMat(CCT_COL[C.cct] || '#fff3dc', 1.4), dark = mat('#2b2b2b', { rough: .5, metal: .4 }), shade = mat('#f3efe6', { rough: .7 });
       const M3 = (geo, m, x, y, z, parent = group) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = false; parent.add(o); return o; };
@@ -7283,7 +7380,7 @@ function addRoomLights(r) {
     const th = half * Math.PI / 180, L = new THREE.SpotLight(col(k), lm / (2 * Math.PI * (1 - Math.cos(th))) * LUX_K, reach + 1, th, .55, 2);
     L.position.set(x, yy, z); L.target.position.set(tx, 0, tz); group.add(L, L.target); note(lm, k);
   };
-  if (C.dl && stageOn(stgOf(C, 'dl')) && fixOK(STAGE_DEF.dl)) { const k = cctOf(C, 'dl', null, r), each = dlLmOf(C); for (const q of clusterPts(dlPoints(r), 6)) spot(q.x / 1000, ly - .03, q.y / 1000, each * q.n, k); }
+  if (C.dl && stageOn(stgOf(C, 'dl')) && fixOK(STAGE_DEF.dl)) { const k = cctOf(C, 'dl', null, r), each = dlLmOf(C); const bm = DL_BEAM[DL_TYPES[C.dlT] ? C.dlT : DL_DEF], half = bm ? Math.max(14, bm * .75) : 50; for (const q of clusterPts(dlPoints(r), 6)) spot(q.x / 1000, ly - .03, q.y / 1000, each * q.n, k, half); }
   if (C.st === 'cove' && inner && stageOn(stgOf(C, 'cove')) && fixOK(STAGE_DEF.cove)) {
     const k = cctOf(C, 'cove', null, r), lmM = C.coveLm || 800, sgn = polyArea(inner) > 0 ? 1 : -1, segs = [];
     inner.forEach((p, i) => { const q = inner[(i + 1) % inner.length], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 200 || !coveOn(C, i)) return; const m = Math.max(1, Math.round(len / 2500));
