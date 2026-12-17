@@ -611,6 +611,10 @@ const CATALOG = [
   { cat: '功能櫥櫃', kind: 'cabinet', name: '玻璃書櫃',   w: 1200, d: 350,  h: 2000, color: '#8b6b4f', cab: { front: 'glass', cols: ['shelf', 'shelf'] } },
   { cat: '功能櫥櫃', kind: 'cabinet', name: '廚房吊櫃',   w: 1800, d: 350,  h: 700,  color: '#efece6', cab: { front: 'hinged', cols: ['shelf', 'shelf', 'shelf'], elev: 1500 } },
   { cat: '功能櫥櫃', kind: 'cabinet', name: '抽屜斗櫃',   w: 900,  d: 450,  h: 900,  color: '#a0805e', cab: { front: 'hinged', cols: ['drawer', 'drawer'] } },
+  { cat: '功能櫥櫃', kind: 'lcab', name: 'L型系統衣櫃（轉角在左）', w: 2400, d: 1800, h: 2400, color: '#d8cbb8', lc: { side: 'L', dep: 600, cn: 'hang', a: { front: 'hinged', cols: ['hang', 'hangDrawer', 'shelf'] }, b: { front: 'hinged', cols: ['hang2', 'drawer'] } } },
+  { cat: '功能櫥櫃', kind: 'lcab', name: 'L型系統衣櫃（轉角在右）', w: 2400, d: 1800, h: 2400, color: '#d8cbb8', lc: { side: 'R', dep: 600, cn: 'hang', a: { front: 'hinged', cols: ['shelf', 'hangDrawer', 'hang'] }, b: { front: 'hinged', cols: ['drawer', 'hang2'] } } },
+  { cat: '功能櫥櫃', kind: 'lcab', name: 'L型收納書櫃（轉角在左）', w: 2400, d: 1400, h: 2000, color: '#c9b49a', lc: { side: 'L', dep: 350, cn: 'shelf', a: { front: 'hinged', cols: ['open', 'open', 'shelf', 'drawer'] }, b: { front: 'glass', cols: ['shelf', 'shelf'] } } },
+  { cat: '功能櫥櫃', kind: 'lcab', name: 'L型玄關鞋櫃（轉角在右）', w: 2100, d: 1300, h: 2400, color: '#e8e2d6', lc: { side: 'R', dep: 400, cn: 'shelf', a: { front: 'hinged', cols: ['shoe', 'shoe', 'hangF'] }, b: { front: 'hinged', cols: ['shoe', 'open'] } } },
   { cat: '功能櫥櫃', kind: 'cabinet', name: '開放展示櫃', w: 1600, d: 350,  h: 1800, color: '#c9b49a', cab: { front: 'open', cols: ['open', 'open', 'open'] } },
   { cat: '屏風', kind: 'screen', name: '布面折屏（4 扇）', w: 1800, d: 280, h: 1800, color: '#8b6b4f', scr: { t: 'fold', n: 4, ang: 30, c2: '#d9cfc0' } },
   { cat: '屏風', kind: 'screen', name: '日式障子折屏', w: 1500, d: 290, h: 1700, color: '#b8935f', scr: { t: 'shoji', n: 3, ang: 30, c2: '#f6f2e7' } },
@@ -944,7 +948,7 @@ function drawFurn2D(f, ghost) {
   ctx.globalAlpha = ghost ? 0.6 : 1;
   ctx.fillStyle = tint(f.color, f.kind === 'rug' ? .35 : .5); ctx.strokeStyle = shade(f.color, .45); ctx.lineWidth = 1;
   if (f.kind === 'rug' || f.cab?.elev > 0) ctx.setLineDash([4, 3]);   // 吊櫃（高於剖切面）以虛線表示
-  ctx.beginPath(); if (f.kind === 'ldesk') { for (const q of ldPts(f)) ctx.lineTo(q.x * view.s, q.y * view.s); ctx.closePath(); } else if (f.kind !== 'sdoor') ctx.rect(-W / 2, -D / 2, W, D); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); if (f.kind === 'ldesk' || f.kind === 'lcab') { for (const q of (f.kind === 'ldesk' ? ldPts(f) : lcPts(f))) ctx.lineTo(q.x * view.s, q.y * view.s); ctx.closePath(); } else if (f.kind !== 'sdoor') ctx.rect(-W / 2, -D / 2, W, D); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   ctx.beginPath();
   switch (f.kind) {
     case 'bed': {
@@ -964,6 +968,11 @@ function drawFurn2D(f, ghost) {
     case 'chair': ctx.rect(-W / 2, -D / 2, W, 60 * view.s); break;
     case 'wardrobe': case 'shelf': ctx.moveTo(-W / 2, D / 2); ctx.lineTo(W / 2, -D / 2); break;
     case 'cabinet': drawCab2D(f, W, D); ctx.beginPath(); break;
+    case 'lcab': { const k = view.s, o = lcOf(f), dp = lcDep(f), s = o.side === 'R' ? -1 : 1;
+      for (const L of lcLegs(f)) { ctx.save(); ctx.translate(L.x * k, L.y * k); ctx.rotate(L.cr); ctx.beginPath(); ctx.rect(-L.f.w * k / 2, -dp * k / 2, L.f.w * k, dp * k); ctx.stroke(); drawCab2D(L.f, L.f.w * k, dp * k); ctx.restore(); }
+      const x0 = -s * f.w / 2 * k, x1 = -s * (f.w / 2 - dp) * k, y0 = -f.d / 2 * k, y1 = (-f.d / 2 + dp) * k; ctx.beginPath(); ctx.rect(Math.min(x0, x1), y0, Math.abs(x1 - x0), y1 - y0);
+      if (o.cn === 'blind') { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.moveTo(x1, y0); ctx.lineTo(x0, y1); } else if (o.cn === 'shelf') { ctx.moveTo(x0, y1); ctx.lineTo(x1, y0); } else { ctx.moveTo(x0, (y0 + y1) / 2); ctx.lineTo(x1, (y0 + y1) / 2); ctx.moveTo((x0 + x1) / 2, y0); ctx.lineTo((x0 + x1) / 2, y1); }
+      break; }
     case 'screen': drawScreen2D(f, W, D); break;
     case 'sdoor': sd2D(f, view.s); ctx.beginPath(); break;
     case 'ldesk': { const k = view.s, lw = 50; for (const q of ldLegs(f)) ctx.rect((q.x - lw / 2) * k, (q.y - lw / 2) * k, lw * k, lw * k); break; }
@@ -984,7 +993,7 @@ function drawFurn2D(f, ghost) {
 }
 
 // ================= 功能櫥櫃 =================
-const CAB_COLS = { hang: '長衣吊掛', hang2: '雙層吊掛', hangDrawer: '吊掛＋抽屜', shelf: '層板', drawer: '抽屜', shoe: '鞋架', appliance: '電器格', open: '開放格' };
+const CAB_COLS = { hang: '長衣吊掛', hang2: '雙層吊掛', hangDrawer: '吊掛＋抽屜', hangF: '平行吊掛（正面掛・伸縮衣桿）', hangFD: '平行吊掛＋抽屜', shelf: '層板', drawer: '抽屜', shoe: '鞋架', appliance: '電器格', open: '開放格' };
 const CAB_FRONTS = { hinged: '平開門', slide: '拉門', glass: '玻璃門', open: '無門（開放）' };
 const cabOf = f => f.cab || (f.cab = { front: 'hinged', cols: ['shelf'] });
 function cabColAt(f, p) {
@@ -1002,7 +1011,12 @@ function drawCab2D(f, W, D) {
   for (let i = 1; i < n; i++) { ctx.moveTo(-W / 2 + i * cw, -D / 2); ctx.lineTo(-W / 2 + i * cw, D / 2); }
   cab.cols.forEach((t, i) => {
     const x0 = -W / 2 + i * cw, x1 = x0 + cw, m = Math.min(cw, D) * .12;
-    if (t === 'hang' || t === 'hang2' || t === 'hangDrawer') {
+    if (t === 'hangF' || t === 'hangFD') {
+      const nr = Math.max(1, Math.floor(colMM / 480)), sw = cw / nr;
+      for (let j = 0; j < nr; j++) { const xc = x0 + sw * (j + .5), hw = Math.min(sw * .42, 220 * k); ctx.moveTo(xc, -D / 2 + m); ctx.lineTo(xc, D / 2 - m);
+        const step = Math.max(4, 70 * k); for (let y = -D / 2 + m + step / 2; y < D / 2 - m; y += step) { ctx.moveTo(xc - hw, y); ctx.lineTo(xc + hw, y); } }
+      if (t === 'hangFD') ctx.rect(x0 + m, D / 2 - D * .22, cw - 2 * m, D * .14);
+    } else if (t === 'hang' || t === 'hang2' || t === 'hangDrawer') {
       ctx.moveTo(x0 + m, 0); ctx.lineTo(x1 - m, 0);
       const step = Math.max(5, 110 * k);
       for (let x = x0 + m + step / 2; x < x1 - m; x += step) { ctx.moveTo(x - D * .06, -D * .32); ctx.lineTo(x + D * .06, D * .32); }
@@ -1600,6 +1614,39 @@ function ldPts(f) {   // 局部 mm，背面在 -y；回傳 L 形頂點
   const P = [[-W, -D], [W, -D], [W, -D + md], [-W + rd, -D + md], [-W + rd, D], [-W, D]];   // 轉角在左（右長）
   return P.map(([x, y]) => ({ x: rs < 0 ? x : -x, y }));
 }
+// ----- L 型系統組合櫃：長邊櫃 A（靠背牆）＋短邊櫃 B（側牆）＋轉角 -----
+const LC_CORNERS = [['hang', '轉角吊衣（與兩側相通）'], ['shelf', '轉角層板（與兩側相通）'], ['blind', '封板（死角）']];
+const lcOf = f => f.lc || (f.lc = { side: 'L', dep: 600, cn: 'hang', a: { front: 'hinged', cols: ['hang', 'shelf'] }, b: { front: 'hinged', cols: ['shelf'] } });
+const lcDep = f => clamp(lcOf(f).dep || 600, 200, Math.max(200, Math.min(f.w, f.d) - 200));
+function lcPts(f) {   // 局部 mm，背面在 -y；轉角在左（side L）或右
+  const W = f.w / 2, D = f.d / 2, dp = lcDep(f), sx = lcOf(f).side === 'R' ? -1 : 1;
+  return [[-W, -D], [W, -D], [W, -D + dp], [-W + dp, -D + dp], [-W + dp, D], [-W, D]].map(([x, y]) => ({ x: x * sx, y }));
+}
+function lcLegs(f) {   // 兩段櫃體：x,y 局部中心 mm；r3 = 3D 旋轉、cr = 2D 旋轉；_noSide = 轉角端不做側板（與轉角相通）
+  const o = lcOf(f), dp = lcDep(f), s = o.side === 'R' ? -1 : 1, open = o.cn !== 'blind', id = (f.id || 0) * 2;
+  const mk = (cab, w, ns, k) => ({ id: id + k, kind: 'cabinet', w, d: dp, h: f.h, color: f.color, cab, _noSide: open ? ns : 0 });
+  return [{ f: mk(o.a, f.w - dp, -s, 1), x: s * dp / 2, y: -f.d / 2 + dp / 2, r3: 0, cr: 0 },
+          { f: mk(o.b, f.d - dp, s, 2), x: -s * (f.w / 2 - dp / 2), y: dp / 2, r3: s * Math.PI / 2, cr: -s * Math.PI / 2 }];
+}
+function lcProps(f) {
+  const o = lcOf(f), dp = lcDep(f), out = [el('h3', { textContent: 'L型系統組合櫃', style: 'margin-top:12px' })];
+  const rename = () => { f.name = f.name.replace(/（轉角在[左右]）/, `（轉角在${o.side === 'L' ? '左' : '右'}）`); };
+  out.push(row('轉角位置', selIn(o.side, [['L', '轉角在左'], ['R', '轉角在右']], v => { o.side = v; rename(); })),
+    row('櫃深', numIn(o.dep, v => o.dep = v, { min: 200, max: 900, step: 10 }), document.createTextNode('mm')),
+    el('div', { className: 'grp', style: 'margin:0 0 6px' }, [[350, '書櫃'], [400, '鞋櫃'], [450, '收納'], [600, '衣櫃']].map(([v, t]) => el('button', { className: 'btn' + (o.dep === v ? ' on' : ''), textContent: `${v} ${t}`, style: 'flex:1;padding:3px 0;font-size:11px', onclick: () => { checkpoint(); o.dep = v; changed(); } }))),
+    row('轉角處理', selIn(o.cn, LC_CORNERS, v => o.cn = v)),
+    el('p', { className: 'hint', textContent: `寬 W＝長邊總長、深 D＝短邊總長（皆含轉角）。長邊櫃 ${f.w - dp} mm＋短邊櫃 ${f.d - dp} mm＋轉角 ${dp}×${dp} mm。` }));
+  for (const [key, label, len] of [['a', '長邊櫃（靠背牆）', f.w - dp], ['b', '短邊櫃（靠側牆）', f.d - dp]]) {
+    const cab = o[key];
+    out.push(el('h3', { textContent: `${label}・${len} mm` }), row('門片', selIn(cab.front, Object.entries(CAB_FRONTS), v => cab.front = v)),
+      row('分格數', numIn(cab.cols.length, v => setCabCols({ cab }, v), { step: 1, min: 1, max: 12 }), document.createTextNode(`每格 ${Math.round(len / cab.cols.length)} mm`)));
+    cab.cols.forEach((t, i) => out.push(row(`第 ${i + 1} 格`, selIn(t, Object.entries(CAB_COLS), v => cab.cols[i] = v))));
+    out.push(...shallowWarn(dp, cab.cols));
+  }
+  out.push(chkIn(' 3D 打開門片／抽屜檢視內部', $('cabOpen').checked, v => { $('cabOpen').checked = v; }),
+    el('p', { className: 'hint', textContent: '格子順序：面向該段櫃子正面由左到右。轉角「吊衣／層板」與兩側櫃體內部相通，從相鄰門片取用；「封板」為封閉死角。' }));
+  return out;
+}
 function ldLegs(f) {
   const o = ldOf(f), W = f.w / 2, D = f.d / 2, md = Math.min(o.md, f.d), rd = Math.min(o.rd, f.w), i = 55, mir = x => o.side === 'L' ? -x : x;
   return [[-W + i, -D + i], [W - i, -D + i], [W - i, -D + md - i], [-W + rd - i, -D + md - i], [-W + rd - i, D - i], [-W + i, D - i]].map(([x, y]) => ({ x: mir(x), y }));
@@ -2090,7 +2137,14 @@ function draw() {
   // 照明符號：崁燈、間接照明
   for (const r of M.rooms) {
     if (r.pts.length < 3 || !r.ceil) continue; const C = ceilOf(r);
-    if (C.st === 'cove') { const ip = insetPoly(r.pts, C.cw); if (ip) { pathPoly(ip); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]); } }
+    const LS = (C.chk?.length || SET.luxMap) ? luxSources(r) : null;
+    if (SET.luxMap && LS) { const xs = r.pts.map(q => q.x), ys = r.pts.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), hW = SET.luxH ?? 800;
+      const g = Math.max(150, Math.ceil(Math.sqrt((x1 - x0) * (y1 - y0) / 2500) / 50) * 50); ctx.save(); ctx.globalAlpha = .5;
+      for (let x = x0 + g / 2; x < x1; x += g) for (let y = y0 + g / 2; y < y1; y += g) { if (!pip({ x, y }, r.pts)) continue; const a = w2s({ x: x - g / 2, y: y - g / 2 }); ctx.fillStyle = luxCol(luxAt(LS, x, y, hW)); ctx.fillRect(a.x, a.y, g * view.s + .5, g * view.s + .5); }
+      ctx.restore(); }
+    if (C.st === 'cove') { const ip = insetPoly(r.pts, C.cw); if (ip) { const selR = sel?.type === 'room' && sel.id === r.id;
+      ip.forEach((p, i) => { const q = ip[(i + 1) % ip.length], a = w2s(p), b = w2s(q), on = coveOn(C, i); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = on ? '#f59e0b' : '#9ca3af'; ctx.lineWidth = on ? 2 : 1; ctx.setLineDash(on ? [5, 3] : [2, 4]); ctx.stroke(); ctx.setLineDash([]);
+        if (selR) label(CIRC[i] || String(i + 1), { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, { size: 11, bold: true, color: on ? '#b45309' : '#6b7280', bg: 'rgba(255,255,255,.9)' }); }); } }
     const rr = Math.max(3, Math.min(8, 60 * view.s));
     for (const e of C.extra || []) for (const p of extraPlaces(r, e)) {
       const q = w2s(p); ctx.strokeStyle = '#7c2d12'; ctx.fillStyle = '#fde68a'; ctx.lineWidth = 1.3;
@@ -2105,7 +2159,14 @@ function draw() {
     const ob = C.dlPos?.length ? lightObstacles(r) : null, la = ob && lightArea(r);
     for (const p of dlPoints(r)) { const q = w2s(p), bad = ob && !lightFree(p, la, ob, la === r.pts ? 0 : 150); ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fillStyle = bad ? '#fecaca' : '#fef3c7'; ctx.fill(); ctx.strokeStyle = bad ? '#dc2626' : '#b45309'; ctx.lineWidth = bad ? 2 : 1.2; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(q.x - rr * .7, q.y - rr * .7); ctx.lineTo(q.x + rr * .7, q.y + rr * .7); ctx.moveTo(q.x + rr * .7, q.y - rr * .7); ctx.lineTo(q.x - rr * .7, q.y + rr * .7); ctx.stroke(); }
+    (C.chk || []).forEach((k, i) => { const q = w2s(k), lx = Math.round(luxAt(LS, k.x, k.y, k.h)), okc = lx >= k.tgt ? '#15803d' : lx >= k.tgt * .7 ? '#b45309' : '#dc2626', R2 = Math.max(5, rr * 1.2);
+      ctx.beginPath(); ctx.arc(q.x, q.y, R2, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill(); ctx.strokeStyle = okc; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(q.x, q.y, R2 * .4, 0, 7); ctx.fillStyle = okc; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(q.x - R2 * 1.6, q.y); ctx.lineTo(q.x + R2 * 1.6, q.y); ctx.moveTo(q.x, q.y - R2 * 1.6); ctx.lineTo(q.x, q.y + R2 * 1.6); ctx.lineWidth = 1; ctx.stroke();
+      label(`◎${i + 1} ${k.name} ${lx} lx`, { x: k.x, y: k.y - (R2 * 2.6) / view.s }, { size: 10, bold: true, color: '#fff', bg: okc }); });
   }
+  if (SET.luxMap) { const x = 12, y = CH - 40, w = 46; ctx.save(); ctx.font = '10px sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(x - 6, y - 22, w * LUX_STEPS.length + 12, 46); ctx.fillStyle = '#374151'; ctx.textAlign = 'left'; ctx.fillText(`照度分佈（工作面 ${SET.luxH ?? 800} mm，lx）`, x, y - 13);
+    LUX_STEPS.forEach(([v, c], i) => { ctx.fillStyle = c; ctx.globalAlpha = .7; ctx.fillRect(x + i * w, y - 4, w - 2, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#374151'; ctx.textAlign = 'center'; ctx.fillText(i ? (v === Infinity ? `≥${LUX_STEPS[i - 1][0]}` : `${LUX_STEPS[i - 1][0]}–${v}`) : `<${v}`, x + i * w + w / 2 - 1, y + 14); }); ctx.restore(); }
   // 房間名稱
   for (const r of M.rooms) {
     if (r.pts.length < 3) continue;
@@ -2613,7 +2674,7 @@ $('tools').addEventListener('click', e => { const b = e.target.closest('button')
     if (item.cat !== cat) { cat = item.cat; const h = document.createElement('div'); h.className = 'lib-cat'; h.textContent = cat; lib.appendChild(h); grid = document.createElement('div'); grid.className = 'lib'; lib.appendChild(grid); }
     const b = document.createElement('button');
     b.innerHTML = `${item.name}<small>${item.w}×${item.d}</small>`;
-    b.onclick = () => { setTool('place'); tool.ghost = { kind: item.kind, name: item.name, w: item.w, d: item.d, h: item.h, color: item.color, rot: 0, x: mouseW.x, y: mouseW.y, ...(item.cab ? { cab: JSON.parse(JSON.stringify(item.cab)) } : {}), ...(item.scr ? { scr: JSON.parse(JSON.stringify(item.scr)) } : {}), ...(item.fd ? { fd: { ...item.fd } } : {}), ...(item.ld ? { ld: { ...item.ld } } : {}), ...(item.sd ? { sd: { ...item.sd } } : {}) }; redraw(); };
+    b.onclick = () => { setTool('place'); tool.ghost = { kind: item.kind, name: item.name, w: item.w, d: item.d, h: item.h, color: item.color, rot: 0, x: mouseW.x, y: mouseW.y, ...(item.cab ? { cab: JSON.parse(JSON.stringify(item.cab)) } : {}), ...(item.scr ? { scr: JSON.parse(JSON.stringify(item.scr)) } : {}), ...(item.fd ? { fd: { ...item.fd } } : {}), ...(item.ld ? { ld: { ...item.ld } } : {}), ...(item.lc ? { lc: JSON.parse(JSON.stringify(item.lc)) } : {}), ...(item.sd ? { sd: { ...item.sd } } : {}) }; redraw(); };
     grid.appendChild(b);
   });
 })();
@@ -2794,6 +2855,56 @@ const LIGHT_PRESETS = {
 // 間接照明燈條（每米）
 const COVE_PRESETS = [['', '— 市售燈條／層板燈 —'], ['600', '燈條 24V 6W/m（約 600 lm/m）'], ['900', '燈條 24V 9.6W/m（約 900 lm/m）'], ['1230', '燈條 24V 14.4W/m（約 1230 lm/m）'], ['1500', 'T5 層板燈 4 尺 18W（約 1500 lm/m）']];
 const presetOf = e => (LIGHT_PRESETS[e.t] || []).find(q => q[0] === e.m);
+// ----- 間接照明分段 & 照度檢查點（逐點計算：直射＋室內反射）-----
+const coveOn = (C, i) => !(C.coveOff || []).includes(i);
+const coveLenOf = (C, cv) => cv.reduce((s, p, i) => s + (coveOn(C, i) ? Math.hypot(cv[(i + 1) % cv.length].x - p.x, cv[(i + 1) % cv.length].y - p.y) : 0), 0);
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const DL_BEAM = { s75s: 36, dm515: 15, dm536: 36, dm715: 15, dm736: 36, dm915: 15, dm936: 36 };
+// 工作面種類：比對家具 kind／名稱 → 名稱、建議照度（CNS 12112 住宅照度參考）
+const CHK_KINDS = [[/counter|檯面|流理|廚具/, '廚房檯面', 500], [/中島|island/i, '中島檯面', 500], [/desk|書桌/, '書桌桌面', 500], [/^table$|餐桌/, '餐桌桌面', 300], [/basin|洗手|vanity/i, '洗手台', 300], [/coffee|茶几/, '茶几', 150], [/nightstand|床頭/, '床頭櫃', 150]];
+const LUX_STEPS = [[50, '#1e3a8a'], [100, '#2563eb'], [200, '#06b6d4'], [300, '#22c55e'], [500, '#eab308'], [750, '#f97316'], [Infinity, '#ef4444']];
+const luxCol = v => LUX_STEPS.find(q => v < q[0])[1];
+const mExp = beam => beam >= 170 ? 0 : Math.max(.3, Math.log(.5) / Math.log(Math.cos(beam / 2 * Math.PI / 180)));
+// 依目前燈光情境：第一段／第二段只算該段，其他（白天、全開）算全部
+function luxSources(r) {
+  const C = ceilOf(r), mf = .8, m0 = SET.lscene || 'day', on = sg => m0 === 's1' ? sg === 1 : m0 === 's2' ? sg === 2 : true, NC = C.st === 'none';
+  const inner = (C.st === 'cove' || C.st === 'tray') ? insetPoly(r.pts, C.cw) : null, ly = inner ? C.h + C.cd : C.h;
+  const src = [], add = (x, y, z, lm, m) => src.push({ x, y, z, m, I: lm * mf * (m + 1) / (2 * Math.PI) });
+  let dirLm = 0, indOnly = 0;
+  if (C.dl && !NC && on(stgOf(C, 'dl'))) { const lm = dlLmOf(C), m = mExp(DL_BEAM[C.dlT] || 110); for (const q of dlPoints(r)) { add(q.x, q.y, ly - 30, lm, m); dirLm += lm; } }
+  for (const e of C.extra || []) {
+    const sg = stgOf(C, 'x', e); if (!on(sg) || (NC && sg === 2)) continue;
+    const T0 = EXTRA_TYPES[e.t] || EXTRA_TYPES.ceil, lm = e.lm || T0.lm, P = extraPlaces(r, e);
+    for (const q of P) {
+      if (q.kind === 'ceil') { const L = lm * (e.n || 1) / Math.max(1, P.length); add(q.x, q.y, C.h - 60, L, 1); dirLm += L; }
+      else if (q.kind === 'pendant') { add(q.x, q.y, q.y3, lm, 1.5); dirLm += lm; }
+      else if (q.kind === 'floor') { add(q.x, q.y, 1450, lm * .35, 0); dirLm += lm * .35; indOnly += lm * .65; }
+      else if (q.kind === 'desk') { add(q.x, q.y, q.y3 + 340, lm, 3); dirLm += lm; }
+      else if (q.kind === 'bedside') { add(q.x, q.y, q.y3, lm * .6, 1); dirLm += lm * .6; indOnly += lm * .4; }
+      else if (q.kind === 'undercab' || q.kind === 'track') {
+        const a = (q.rot || 0) * Math.PI / 180, L = q.len || 1000, tr = q.kind === 'track', n = tr ? (q.n || e.n || 1) : Math.max(1, Math.round(L / 100));
+        const each = tr ? lm : lm * L / 1000 / n, m = tr ? mExp(36) : 1, z = tr ? C.h - 150 : q.y3 - 30;
+        for (let i = 0; i < n; i++) { const t = (i + .5) / n - .5; add(q.x + Math.cos(a) * L * t, q.y + Math.sin(a) * L * t, z, each, m); dirLm += each; }
+      }
+    }
+  }
+  const A = Math.abs(polyArea(r.pts)) / 1e6, P = perimOf(r.pts) / 1000, H = C.h / 1000, S = 2 * A + P * H;
+  let ind = (dirLm + indOnly) * mf * .7 / (S || 1);
+  if (C.st === 'cove' && inner && !NC && on(stgOf(C, 'cove'))) { const Hm = Math.max(.6, H - .8), cu = cuOf(2 * A / (Hm * P || 1)); ind += coveLenOf(C, inner) / 1000 * (C.coveLm || 800) * cu * .45 * mf / (A || 1); }
+  return { src, ind };
+}
+function luxAt(S, x, y, h) {
+  let E = S.ind;
+  for (const s of S.src) { const dz = (s.z - h) / 1000; if (dz <= .05) continue; const dx = (s.x - x) / 1000, dy = (s.y - y) / 1000, d2 = dx * dx + dy * dy + dz * dz, c = dz / Math.sqrt(d2); E += s.I * Math.pow(c, s.m + 1) / d2; }
+  return E;
+}
+function autoChk(r) {
+  const c = r.ceil, have = c.chk || [], add = [];
+  for (const f of M.furns) { if (!pip({ x: f.x, y: f.y }, r.pts) || f.kind === 'cabinet') continue; const k = CHK_KINDS.find(([re]) => re.test(f.kind || '') || re.test(f.name || '')); if (!k) continue;
+    if ([...have, ...add].some(q => Math.hypot(q.x - f.x, q.y - f.y) < 150)) continue; add.push({ x: Math.round(f.x), y: Math.round(f.y), h: Math.round(f.h || 750), name: k[1], tgt: k[2] }); }
+  if (!add.length && !have.length) { const q = centroid(r.pts); add.push({ x: Math.round(q.x), y: Math.round(q.y), h: 800, name: '工作面', tgt: roomType(r).lux }); }
+  c.chk = [...have, ...add]; return add.length;
+}
 const COVE_LMS = [[400, '400 lm/m（氣氛）'], [800, '800 lm/m（標準）'], [1200, '1200 lm/m（高亮）']];
 const CCTS = [['2700', '2700K 燈泡色'], ['3000', '3000K 暖白'], ['3500', '3500K 溫白'], ['4000', '4000K 自然光'], ['5000', '5000K 晝白'], ['5700', '5700K 晝白'], ['6500', '6500K 晝光']];
 const CCT_COL = { 2700: '#ffc884', 3000: '#ffd49a', 3500: '#ffe2b8', 4000: '#fff0d6', 5000: '#fff6ea', 5700: '#eef4ff', 6500: '#e6efff' };
@@ -2889,12 +3000,14 @@ function lightHandles() {
   const out = [];
   for (const r of M.rooms) { if (r.pts.length < 3 || !r.ceil) continue; const C = ceilOf(r);
     dlPoints(r).forEach((p, i) => out.push({ r, kind: 'dl', i, x: p.x, y: p.y }));
-    (C.extra || []).forEach((e, ei) => extraPlaces(r, e).forEach((p, i) => out.push({ r, kind: 'ex', ei, i, x: p.x, y: p.y }))); }
+    (C.extra || []).forEach((e, ei) => extraPlaces(r, e).forEach((p, i) => out.push({ r, kind: 'ex', ei, i, x: p.x, y: p.y })));
+    (C.chk || []).forEach((k, i) => out.push({ r, kind: 'chk', i, x: k.x, y: k.y })); }
   return out;
 }
 function lightAt(p) { const tol = Math.max(10, 9) / view.s; let best = null, bd = tol; for (const h of lightHandles()) { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d <= bd) { bd = d; best = h; } } return best; }
 function freezeLight(h) {   // 第一次拖曳時把自動位置固定下來
   const r = h.r; r.ceil = { ...r.ceil };
+  if (h.kind === 'chk') { r.ceil.chk = r.ceil.chk.map(k => ({ ...k })); return r.ceil.chk; }
   if (h.kind === 'dl') { if (!r.ceil.dlPos?.length) r.ceil.dlPos = dlPoints(r).map(q => ({ x: q.x, y: q.y })); return r.ceil.dlPos; }
   r.ceil.extra = r.ceil.extra.map((e, j) => j === h.ei ? { ...e, auto: false, pos: e.pos?.length ? e.pos : extraPlaces(r, e).map(q => ({ x: Math.round(q.x), y: Math.round(q.y) })) } : e);
   return r.ceil.extra[h.ei].pos;
@@ -2908,7 +3021,7 @@ const dlWOf = C => C.dlLm ? Math.round(C.dlLm / 95) : (DL_TYPES[C.dlT] || DL_TYP
 function lightCalc(r) {
   const C = ceilOf(r), T0 = roomType(r), A = Math.abs(polyArea(r.pts)) / 1e6, P = perimOf(r.pts) / 1000, H = C.h / 1000;
   const Hm = Math.max(.6, H - .8), RI = 2 * A / (Hm * P || 1), cu = cuOf(RI), mf = .8;
-  const cv = C.st === 'cove' ? insetPoly(r.pts, C.cw) : null, coveLen = cv ? perimOf(cv) / 1000 : 0, coveLmM = C.coveLm || 800, coveLm = coveLen * coveLmM;
+  const cv = C.st === 'cove' ? insetPoly(r.pts, C.cw) : null, coveLen = cv ? coveLenOf(C, cv) / 1000 : 0, coveLmM = C.coveLm || 800, coveLm = coveLen * coveLmM;
   const dl = dlPoints(r), dt = DL_TYPES[C.dlT] || DL_TYPES.s95, dlEach = dlLmOf(C), dlLm = dl.length * dlEach;
   const ex = (C.extra || []).map(e => { const t = EXTRA_TYPES[e.t] || EXTRA_TYPES.ceil, lm = (e.lm || t.lm) * (e.n || 0); return { ...e, T: t, total: lm, eff: lm * stgF(stgOf(C, 'x', e), cu) * t.k, watts: (presetOf(e) ? presetOf(e)[3] : (e.lm || t.lm) / (t.lm / t.w)) * (e.n || 0) }; });
   const exLm = ex.reduce((s, e) => s + e.total, 0), exEff = ex.reduce((s, e) => s + e.eff, 0);
@@ -3036,6 +3149,9 @@ function ceilUI(r) {
     if (C.st === 'cove') out.push(row('燈條流明', numIn(C.coveLm || 800, v => up(c => c.coveLm = v), { min: 50, max: 4000, step: 50 }), document.createTextNode('lm/m')), el('div', { className: 'grp', style: 'margin:0 0 6px' }, COVE_LMS.map(([v, t]) => el('button', { className: 'btn' + ((C.coveLm || 800) === v ? ' on' : ''), textContent: t.replace(' lm/m', ''), style: 'flex:1;padding:3px 0;font-size:11px', onclick: () => { checkpoint(); up(c => c.coveLm = v); changed(); } }))),
       row('市售規格', selIn(COVE_PRESETS.some(q => q[0] === String(C.coveLm)) ? String(C.coveLm) : '', COVE_PRESETS, v => { if (v) up(c => c.coveLm = +v); })));
   }
+  if (C.st === 'cove') { const iv = insetPoly(r.pts, C.cw); if (iv) out.push(el('div', { className: 'hint', style: 'margin:2px 0', textContent: `燈溝分段：點選開／關（平面圖上的編號），目前 ${(coveLenOf(C, iv) / 1000).toFixed(1)} m` }),
+    el('div', { className: 'grp', style: 'margin:0 0 6px;flex-wrap:wrap;gap:3px' }, iv.map((p, i) => { const q = iv[(i + 1) % iv.length], L = Math.hypot(q.x - p.x, q.y - p.y) / 1000, on = coveOn(C, i);
+      return el('button', { className: 'btn' + (on ? ' on' : ''), textContent: `${CIRC[i] || i + 1} ${L.toFixed(1)}m${on ? '' : ' 關'}`, style: 'flex:0 0 auto;padding:3px 6px;font-size:11px', onclick: () => { checkpoint(); up(c => { const st = new Set(c.coveOff || []); st.has(i) ? st.delete(i) : st.add(i); c.coveOff = [...st]; if (!c.coveOff.length) delete c.coveOff; }); changed(); } }); }))); }
   if (!NC) out.push(chkIn(' 崁燈', C.dl, v => up(c => c.dl = v)));
   if (C.dl && !NC) out.push(row('崁燈規格', selIn(C.dlT || 's95', Object.entries(DL_TYPES).map(([k, v]) => [k, `${v.name}・${v.lm} lm`]), v => up(c => { c.dlT = v; delete c.dlLm; }))),
     row('每盞流明', numIn(dlLmOf(C), v => up(c => c.dlLm = v), { min: 50, max: 6000, step: 50 }), document.createTextNode('lm')),
@@ -3064,6 +3180,22 @@ function ceilUI(r) {
     el('button', { className: 'btn', style: 'flex:1', textContent: '不足時自動補足', onclick: () => { checkpoint(); fillExtra(r); changed(); } })]));
   out.push(el('p', { className: 'hint', textContent: '💡 可在平面圖上直接拖曳燈具（⊗ 崁燈、補充燈具）調整位置；紅圈表示碰到牆、高櫃或樑。' }));
   if (C.dlPos?.length || (C.extra || []).some(e => e.pos?.length)) out.push(el('button', { className: 'btn full', textContent: '重設燈具位置（自動排列並避開牆櫃）', onclick: () => { checkpoint(); up(c => { delete c.dlPos; if (c.extra) c.extra = c.extra.map(e => { const y = { ...e }; delete y.pos; return y; }); }); changed(); } }));
+  out.push(el('h3', { textContent: '照度檢查點' }));
+  { const LS = luxSources(r);
+    (C.chk || []).forEach((k, i) => {
+      const lx = Math.round(luxAt(LS, k.x, k.y, k.h)), okc = lx >= k.tgt ? '#15803d' : lx >= k.tgt * .7 ? '#b45309' : '#dc2626';
+      const ed = fn => up(c => { c.chk = c.chk.map((x, j) => j === i ? (() => { const y = { ...x }; fn(y); return y; })() : x); });
+      const nm = el('input', { value: k.name, style: 'flex:1;min-width:0' }); nm.onchange = () => { checkpoint(); ed(y => y.name = nm.value); changed(); };
+      const hh = numIn(k.h, v => ed(y => y.h = v), { min: 0, max: 3000, step: 10 }), tg = numIn(k.tgt, v => ed(y => y.tgt = v), { min: 10, max: 3000, step: 10 }); hh.style.width = '58px'; tg.style.width = '58px';
+      out.push(el('div', { className: 'row' }, [el('b', { textContent: '◎' + (i + 1), style: 'color:#0e7490;margin-right:4px' }), nm, el('span', { textContent: `${lx} lx`, title: lx >= k.tgt ? '達到目標' : lx >= k.tgt * .7 ? '略暗（目標的 70% 以上）' : '不足', style: `color:${okc};font-weight:700;margin:0 4px;white-space:nowrap` }), el('button', { className: 'btn', textContent: '✕', title: '移除', style: 'padding:2px 6px', onclick: () => { checkpoint(); up(c => { c.chk = c.chk.filter((_, j) => j !== i); if (!c.chk.length) delete c.chk; }); changed(); } })]),
+        el('div', { className: 'row', style: 'margin-top:-4px' }, [el('span', { className: 'hint', style: 'margin:0', textContent: '└ 高度' }), hh, document.createTextNode('mm 目標'), tg, document.createTextNode('lx')]));
+    }); }
+  out.push(el('div', { className: 'grp', style: 'margin:4px 0' }, [
+    el('button', { className: 'btn', style: 'flex:1', textContent: '＋ 檯面／桌面', title: '自動放在房內的廚具檯面、中島、餐桌、書桌、洗手台…', onclick: () => { checkpoint(); up(() => {}); autoChk(r); changed(); } }),
+    el('button', { className: 'btn', style: 'flex:1', textContent: '＋ 房間中央', onclick: () => { checkpoint(); const q = centroid(r.pts); up(c => c.chk = [...(c.chk || []), { x: Math.round(q.x), y: Math.round(q.y), h: 800, name: '工作面', tgt: roomType(r).lux }]); changed(); } })]),
+    el('div', { className: 'grp', style: 'margin:0 0 4px;align-items:center' }, [el('button', { className: 'btn' + (SET.luxMap ? ' on' : ''), style: 'flex:1', textContent: '🌡 照度分佈圖', onclick: () => { SET.luxMap = !SET.luxMap; renderProps(); redraw(); } }),
+      el('span', { className: 'hint', style: 'margin:0 4px', textContent: '高度' }), (() => { const i = numIn(SET.luxH ?? 800, v => SET.luxH = v, { min: 0, max: 2000, step: 50 }); i.style.width = '58px'; return i; })(), document.createTextNode('mm')]),
+    el('p', { className: 'hint', textContent: '逐點計算＝每盞燈直射（依光束角、距離與入射角）＋牆面天花反射＋間接照明。依目前燈光情境：「夜間・第一段／第二段」只算該段，其餘情境算全部燈具。可在平面圖拖曳 ◎ 調整位置。' }));
   out.push(el('h3', { textContent: '照明計算' }), lightSummary(r),
     row('自動配置色溫', selIn(SET.autoCct || 'room', AUTO_CCTS, v => SET.autoCct = v)),
     el('button', { className: 'btn full', textContent: '🔆 依房間用途自動配置照明', onclick: () => { checkpoint(); autoLight(r); changed(); } }));
@@ -3185,6 +3317,7 @@ function renderProps() {
       ...(o.kind === 'screen' ? screenProps(o) : []),
       ...(o.kind === 'fdesk' ? fdProps(o) : []),
       ...(o.kind === 'ldesk' ? ldProps(o) : []),
+      ...(o.kind === 'lcab' ? lcProps(o) : []),
       ...(o.kind === 'sdoor' ? sdProps(o) : []),
       el('button', { className: 'btn full', textContent: '複製', onclick: () => { checkpoint(); const f = { ...JSON.parse(JSON.stringify(o)), id: nid(), x: o.x + 200, y: o.y + 200 }; M.furns.push(f); sel = { type: 'furn', id: f.id }; changed(); } }),
       del);
@@ -3202,6 +3335,7 @@ function renderProps() {
   }
 }
 
+const shallowWarn = (dep, cols) => dep < 520 && cols.some(t => t === 'hang' || t === 'hang2' || t === 'hangDrawer') ? [el('p', { className: 'hint', style: 'color:#b45309', textContent: `⚠ 櫃深 ${dep} mm 小於 520 mm，一般橫向吊掛（衣架垂直門片）放不下，建議改用「平行吊掛（正面掛・伸縮衣桿）」。` })] : [];
 function cabProps(f) {
   const cab = cabOf(f), out = [el('h3', { textContent: '櫥櫃功能', style: 'margin-top:12px' }),
     row('門片', selIn(cab.front, Object.entries(CAB_FRONTS), v => cab.front = v)),
@@ -3209,10 +3343,10 @@ function cabProps(f) {
     row('離地高', numIn(cab.elev || 0, v => cab.elev = v), document.createTextNode('mm（吊櫃）'))];
   cab.cols.forEach((t, i) => out.push(row(`第 ${i + 1} 格`, selIn(t, Object.entries(CAB_COLS), v => cab.cols[i] = v))));
   out.push(chkIn(' 3D 打開門片／抽屜檢視內部', $('cabOpen').checked, v => { $('cabOpen').checked = v; }));
-  out.push(el('p', { className: 'hint', textContent: '格子由左到右（面向櫃子正面）。右鍵點某一格可直接改該格功能。' }));
+  out.push(...shallowWarn(f.d, cab.cols), el('p', { className: 'hint', textContent: '格子由左到右（面向櫃子正面）。右鍵點某一格可直接改該格功能。' }));
   return out;
 }
-const CAB_SHORT = { hang: '長衣', hang2: '雙吊', hangDrawer: '吊+抽', shelf: '層板', drawer: '抽屜', shoe: '鞋架', appliance: '電器', open: '開放' };
+const CAB_SHORT = { hang: '長衣', hang2: '雙吊', hangDrawer: '吊+抽', hangF: '平吊', hangFD: '平吊+抽', shelf: '層板', drawer: '抽屜', shoe: '鞋架', appliance: '電器', open: '開放' };
 
 // ================= 3D 模型庫（匯入檔案 / 線上免費模型），存於 IndexedDB =================
 const MDB = { db: null, list: [], objs: new Map(), loading: new Map(), tops: new Map() };
@@ -6050,6 +6184,7 @@ function buildFurn(f) {
       break;
     }
     case 'cabinet': buildCab3D(f, g, { w, d, h, c, dk, B, add }); break;
+    case 'lcab': buildLCab3D(f, g, { w, d, h, c, dk, B, add }); break;
     case 'screen': buildScreen(f, g, { w, d, h, c }); break;
     case 'sdoor': buildSDoor(f, g, { w, d, h, c }); break;
     case 'ldesk': {
@@ -6143,6 +6278,25 @@ function buildFurn(f) {
 }
 
 // 功能櫥櫃 3D：桶身、分格內部配置（吊衣桿、抽屜、層板、鞋架、電器格）、門片（平開／拉門／玻璃／開放）
+function buildLCab3D(f, g, { w, d, h, c, dk, B, add }) {
+  const { THREE } = T, o = lcOf(f), dp = lcDep(f) / 1000, s = o.side === 'R' ? -1 : 1, th = .018, kick = Math.min(.08, h * .1), inner = tint(c, .45);
+  for (const L of lcLegs(f)) {
+    const sg = new THREE.Group();
+    const ad = (geo, col, x, y, z, m) => { const me = new THREE.Mesh(geo, m || mat(col)); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; sg.add(me); return me; };
+    const Bs = (bw, bh, bd, x, y, z, col, m) => ad(new THREE.BoxGeometry(Math.max(bw, .001), Math.max(bh, .001), Math.max(bd, .001)), col, x, y + bh / 2, z, m);
+    buildCab3D(L.f, sg, { w: L.f.w / 1000, d: dp, h, c, dk, B: Bs, add: ad });
+    sg.position.set(L.x / 1000, 0, L.y / 1000); sg.rotation.y = L.r3; g.add(sg);
+  }
+  // 轉角
+  const xo = -s * w / 2, xi = -s * (w / 2 - dp), cx = (xo + xi) / 2, zb = -d / 2, zi = -d / 2 + dp, cz = (zb + zi) / 2;
+  B(dp, th, dp, cx, h - th, cz, c); B(dp, th, dp, cx, kick, cz, c); B(dp, kick, dp - .04, cx, 0, cz - .02, dk);
+  B(th, h, dp, xo + s * th / 2, 0, cz, c);
+  B(dp - th, h - kick - th, .008, cx + s * th / 2, kick, zb + .004, inner);
+  B(.036, h - kick, .036, xi - s * .018, kick, zi - .018, c);   // 轉角立柱
+  if (o.cn === 'shelf') { const ih = h - kick - 2 * th, m = Math.max(1, Math.round(ih / .36)); for (let j = 1; j < m; j++) B(dp - th - .002, th, dp - .012, cx + s * th / 2, kick + th + j * ih / m, cz + .002, inner); }
+  else if (o.cn === 'hang') { const hy = h - th - .32; B(dp - th - .002, th, dp - .012, cx + s * th / 2, hy, cz + .002, inner);
+    const r = add(new THREE.CylinderGeometry(.012, .012, Math.SQRT2 * (dp - .06), 12), '', cx, hy - .06, cz, mat('#a9aeb3', { rough: .3, metal: .8 })); r.rotation.z = Math.PI / 2; r.rotation.y = s * Math.PI / 4; }
+}
 function buildCab3D(f, g, { w, d, h, c, dk, B, add }) {
   const { THREE } = T, cab = cabOf(f), th = .018, open = $('cabOpen')?.checked;
   const y0 = (cab.elev || 0) / 1000, kick = y0 > 0 ? 0 : Math.min(.08, h * .1);
@@ -6152,7 +6306,7 @@ function buildCab3D(f, g, { w, d, h, c, dk, B, add }) {
   const metal = mat('#a9aeb3', { rough: .3, metal: .8 });
   const PB = (par, bw, bh, bd, x, y, z, col, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(Math.max(bw, .001), Math.max(bh, .001), Math.max(bd, .001)), m || mat(col)); me.position.set(x, y + bh / 2, z); me.castShadow = me.receiveShadow = true; par.add(me); return me; };
   // 桶身
-  for (const sg of [-1, 1]) B(th, h, cd, sg * (w / 2 - th / 2), y0, cz, c);
+  for (const sg of [-1, 1]) if (f._noSide !== sg) B(th, h, cd, sg * (w / 2 - th / 2), y0, cz, c);
   B(w, th, cd, 0, y0 + h - th, cz, c);
   B(w - 2 * th, th, cd, 0, y0 + kick, cz, c);
   if (kick) B(w - 2 * th, kick, .02, 0, y0, fz - .04, dk);
@@ -6190,7 +6344,21 @@ function buildCab3D(f, g, { w, d, h, c, dk, B, add }) {
   cab.cols.forEach((t, i) => {
     const x = -w / 2 + (i + .5) * cw, ww = cw;
     const hatY = ih > 1.6 ? yt - .32 : null, topRod = hatY ? hatY - .06 : yt - .06;
-    if (t === 'hang') { if (hatY) shelf(x, ww, hatY); rod(x, ww, topRod); clothes(x, ww, topRod, Math.min(1.15, ih * .7)); fronts.push({ i, y0: fb, y1: ft, k: 'door' }); }
+    if (t === 'hangF' || t === 'hangFD') {
+      let bot = yb; if (t === 'hangFD') { bot = yb + Math.min(.6, ih * .3); drawersIn(x, ww, yb, bot, 3, zf - .04); shelf(x, ww, bot); }
+      if (hatY) shelf(x, ww, hatY);
+      const nr = Math.max(1, Math.floor(ww / .48)), sw = ww / nr, ry = topRod, len = Math.min(.95, ry - bot - .1);
+      for (let j = 0; j < nr; j++) {
+        const xc = x - ww / 2 + sw * (j + .5), rl = idp - .03;
+        const rm = add(new THREE.CylinderGeometry(.01, .01, rl, 10), '', xc, ry, izc, metal); rm.rotation.x = Math.PI / 2;
+        B(.03, .025, .03, xc, ry + .005, zb + .02, '', metal);   // 後端固定座
+        const gw = Math.min(.44, sw - .05);
+        for (let z = zb + .05; z < zf - .04;) { const t2 = .02 + rnd() * .025, hl = Math.max(.15, Math.min(len * (.7 + rnd() * .3), ry - .03 - bot - .02));
+          B(gw * (.85 + rnd() * .15), hl, t2, xc, ry - .03 - hl, z + t2 / 2, CLOTH[(rnd() * CLOTH.length) | 0]);
+          B(gw * .9, .012, .008, xc, ry - .05, z + t2 / 2, '', metal); z += t2 + .03; }
+      }
+      fronts.push({ i, y0: fb, y1: ft, k: 'door' });
+    } else if (t === 'hang') { if (hatY) shelf(x, ww, hatY); rod(x, ww, topRod); clothes(x, ww, topRod, Math.min(1.15, ih * .7)); fronts.push({ i, y0: fb, y1: ft, k: 'door' }); }
     else if (t === 'hang2') {
       const r2 = yb + ih * .47; rod(x, ww, yt - .06); rod(x, ww, r2); shelf(x, ww, r2 + .04);
       clothes(x, ww, yt - .06, Math.min(.85, ih * .42)); clothes(x, ww, r2, Math.min(.85, ih * .4)); fronts.push({ i, y0: fb, y1: ft, k: 'door' });
@@ -6427,7 +6595,7 @@ function rebuild3D() {
       const y2 = y + C.cd / 1000; if (ceilOK) { plane(r.pts, y, inner); plane(inner, y2); } lightPts = inner; ly = y2;
       inner.forEach((p, i) => { const q = inner[(i + 1) % inner.length], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 10) return; const rot = -Math.atan2(q.y - p.y, q.x - p.x);
         if (ceilOK) { const f = box(len, C.cd, 12, (p.x + q.x) / 2, (p.y + q.y) / 2, C.h, rot, cm); f.castShadow = false; cg.add(f); }
-        if (C.st === 'cove' && fixOK(stgOf(C, 'cove')) && C.h <= cutMM) { const sgn = polyArea(inner) > 0 ? 1 : -1, ux = (q.x - p.x) / len, uy = (q.y - p.y) / len, nx = -uy * sgn, ny = ux * sgn;
+        if (C.st === 'cove' && coveOn(C, i) && fixOK(stgOf(C, 'cove')) && C.h <= cutMM) { const sgn = polyArea(inner) > 0 ? 1 : -1, ux = (q.x - p.x) / len, uy = (q.y - p.y) / len, nx = -uy * sgn, ny = ux * sgn;
           const led = box(len, 14, 10, (p.x + q.x) / 2 - nx * 40, (p.y + q.y) / 2 - ny * 40, C.h + C.cd - 30, rot, stageOn(stgOf(C, 'cove')) ? emisMat(CCT_COL[cctOf(C, 'cove', null, r)] || C.lc, 2.5) : mat('#dcd8d0', { rough: .5 })); led.castShadow = led.receiveShadow = false; cg.add(led); } });
     } else if (ceilOK) plane(r.pts, y);
     if (C.dl && fixOK(stgOf(C, 'dl')) && C.h <= cutMM) {
@@ -6521,11 +6689,11 @@ function addRoomLights(r) {
   if (C.dl && stageOn(stgOf(C, 'dl')) && fixOK(stgOf(C, 'dl'))) { const k = cctOf(C, 'dl', null, r), each = dlLmOf(C); for (const q of clusterPts(dlPoints(r), 6)) spot(q.x / 1000, ly - .03, q.y / 1000, each * q.n, k); }
   if (C.st === 'cove' && inner && stageOn(stgOf(C, 'cove')) && fixOK(stgOf(C, 'cove'))) {
     const k = cctOf(C, 'cove', null, r), lmM = C.coveLm || 800, sgn = polyArea(inner) > 0 ? 1 : -1, segs = [];
-    inner.forEach((p, i) => { const q = inner[(i + 1) % inner.length], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 200) return; const m = Math.max(1, Math.round(len / 2500));
+    inner.forEach((p, i) => { const q = inner[(i + 1) % inner.length], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 200 || !coveOn(C, i)) return; const m = Math.max(1, Math.round(len / 2500));
       for (let j = 0; j < m; j++) { const t = (j + .5) / m, ux = (q.x - p.x) / len, uy = (q.y - p.y) / len; segs.push({ x: p.x + (q.x - p.x) * t + uy * sgn * 300, y: p.y + (q.y - p.y) * t - ux * sgn * 300, lm: lmM * len / 1000 / m }); } });
-    const keep = clusterPts(segs, 10), tot = segs.reduce((s, q) => s + q.lm, 0);
+    if (segs.length) { const keep = clusterPts(segs, 10), tot = segs.reduce((s, q) => s + q.lm, 0);
     // 間接照明打向天花再反射，以 0.6 的效率散射
-    for (const q of keep) point(q.x / 1000, ly - .08, q.y / 1000, tot / keep.length * .6, k);
+    for (const q of keep) point(q.x / 1000, ly - .08, q.y / 1000, tot / keep.length * .6, k); }
   }
   for (const e of C.extra || []) {
     if (!stageOn(stgOf(C, 'x', e)) || !fixOK(stgOf(C, 'x', e))) continue;
@@ -6573,7 +6741,7 @@ $('viewSeg').addEventListener('click', e => { const b = e.target.closest('button
 $('cabOpen').addEventListener('change', mark3D);
 $('showBeam').addEventListener('change', mark3D);
 $('showCeil').addEventListener('change', mark3D);
-$('lightScene').addEventListener('change', e => { SET.lscene = e.target.value; autosave(); mark3D(); });
+$('lightScene').addEventListener('change', e => { SET.lscene = e.target.value; autosave(); mark3D(); if (sel?.type === 'room') renderProps(); redraw(); });
 $('northDeg').addEventListener('change', e => { const v = parseFloat(e.target.value); SET.north = isFinite(v) ? ((v % 360) + 360) % 360 : 0; e.target.value = SET.north; autosave(); mark3D(); redraw(); });
 // ----- 進屋漫遊（第一人稱）-----
 function walkBlocked(a, b) {
